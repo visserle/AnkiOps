@@ -189,6 +189,7 @@ def _setup_vscode_settings(collection_root: Path) -> None:
     settings.update(
         {
             "git.repositoryScanMaxDepth": 3,  # detect git repos from collab subfolders
+            "editor.experimentalGpuAcceleration": "on",
             # "workbench.editorAssociations": {"*.md": "vscode.markdown.editor"},
             # built-in Markdown editor is not performant enough for large decks yet
             "[markdown]": {

@@ -153,8 +153,9 @@ def _compact_toolbar_pair(left_link: str, right_link: str) -> str:
 def add_toolbar_links(
     links: list[str], toolbar: Any, runner: AnkiOpsCommandRunner
 ) -> None:
+    # Keep this pair between Stats and Sync despite add-on links appended later.
     links.insert(
-        -2,
+        4,
         _compact_toolbar_pair(
             toolbar.create_link(
                 cmd="ankiops_anki_to_files",
