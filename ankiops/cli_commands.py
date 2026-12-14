@@ -125,7 +125,8 @@ def run_init(args: Any) -> None:
         f"Initialized AnkiOps collection in {collection_root} (profile: {profile}). "
     )
     logger.info(
-        f"If the AnkiOps add-on is installed, set ankiops_dir to: {collection_root}"
+        "If the add-on AnkiOpsConnect is installed, set ankiops_dir in the Anki "
+        f"settings to: {collection_root}"
     )
 
 
