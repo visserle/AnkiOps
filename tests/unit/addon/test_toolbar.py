@@ -120,7 +120,7 @@ def test_add_toolbar_links_groups_af_and_fa_with_readable_spacing(
     monkeypatch: Any,
 ) -> None:
     toolbar_module = _load_toolbar_module(monkeypatch)
-    links = ["Decks", "Add", "Browse", "Stats", "Sync"]
+    links = ["Decks", "Add", "Browse", "Stats", "Sync", "AMBOSS"]
     toolbar = _FakeToolbar()
     runner = _FakeRunner()
 
@@ -128,6 +128,8 @@ def test_add_toolbar_links_groups_af_and_fa_with_readable_spacing(
 
     compact_link = next(link for link in links if "ankiops-toolbar-pair" in link)
     assert links.count(compact_link) == 1
+    assert links[4] == compact_link
+    assert links[5:] == ["Sync", "AMBOSS"]
     assert compact_link.count("class=hitem") == 2
     assert ">af</a><span" in compact_link
     assert ">|</span><a " in compact_link
