@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from ankiops.sync.state import SyncState
 
 logger = logging.getLogger(__name__)
+MERMAID_LIBRARY_FILENAME = "_ankiops_mermaid_12_4_1.js"
 _NoteTypeCacheValue = tuple[tuple[tuple[str, int, int], ...], list["NoteType"]]
 _NOTE_TYPE_CACHE: dict[Path, _NoteTypeCacheValue] = {}
 
@@ -455,6 +456,40 @@ def _load_templates(
     return templates, source_files
 
 
+def _needs_mermaid_renderer(configs: list[NoteType]) -> bool:
+    renderer_script = "_ankiops_mermaid_renderer.js"
+    return any(
+        renderer_script in template.front or renderer_script in template.back
+        for config in configs
+        for template in config.templates
+    )
+
+
+def _file_digest(path: Path) -> bytes:
+    return hashlib.sha256(path.read_bytes()).digest()
+
+
+def sync_note_type_assets(anki: "Anki", configs: list[NoteType]) -> None:
+    """Install local assets required by the supplied note types."""
+    if _needs_mermaid_renderer(configs):
+        _sync_mermaid_assets(anki)
+
+
+def _sync_mermaid_assets(anki: "Anki") -> None:
+    media_dir = anki.get_media_dir()
+    assets = (
+        ("mermaid_renderer.js", "_ankiops_mermaid_renderer.js"),
+        ("mermaid.min.js", MERMAID_LIBRARY_FILENAME),
+    )
+    for package_name, media_name in assets:
+        asset = resources.files("ankiops.default_note_types").joinpath(package_name)
+        with resources.as_file(asset) as local_path:
+            target = media_dir / media_name
+            if target.is_file() and _file_digest(target) == _file_digest(local_path):
+                continue
+            anki.push_media(local_path, media_name)
+
+
 def eject_default_note_types(dst_dir: Path) -> None:
     """Copy built-in note type definitions to the filesystem."""
     src_root = resources.files("ankiops.default_note_types")
@@ -463,7 +498,13 @@ def eject_default_note_types(dst_dir: Path) -> None:
             src_path,
             dst_dir,
             dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("__init__.py", "__pycache__", "*.pyc"),
+            ignore=shutil.ignore_patterns(
+                "__init__.py",
+                "__pycache__",
+                "*.pyc",
+                "mermaid.min.js",
+                "mermaid.LICENSE",
+            ),
         )
     logger.debug("Ejected built-in note types to %s", dst_dir)
 
@@ -520,6 +561,8 @@ def sync_note_type_configs(
     if not configs:
         logger.debug("No note types provided")
         return None
+
+    sync_note_type_assets(anki, configs)
 
     existing = set(anki.fetch_note_type_names())
     to_create = [config for config in configs if config.name not in existing]

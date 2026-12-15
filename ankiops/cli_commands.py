@@ -42,7 +42,7 @@ from ankiops.media import (
     sync_all_media_from_anki,
     sync_all_media_to_anki,
 )
-from ankiops.note_types import sync_note_type_configs
+from ankiops.note_types import sync_note_type_assets, sync_note_type_configs
 from ankiops.note_types_command import run as run_note_type_impl
 from ankiops.sync.from_anki import sync_collection_from_anki
 from ankiops.sync.report import CollectionReport
@@ -163,6 +163,14 @@ def run_af(args: Any) -> None:
 def _run_af_with_state(anki: Anki, state: SyncState, collection_root: Path) -> None:
     logger.debug("Starting note sync (Anki -> files)")
     parsed_sources = parse_collection(collection_root)
+    try:
+        sync_note_type_assets(
+            anki,
+            [note_type for source in parsed_sources for note_type in source.note_types],
+        )
+    except Exception as error:
+        logger.warning(f"Mermaid renderer sync failed: {error}")
+
     export_summary: CollectionReport = sync_collection_from_anki(
         anki=anki,
         state=state,

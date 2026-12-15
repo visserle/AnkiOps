@@ -12,6 +12,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 
+from ankiops.arrow_syntax import ARROWS_TO_HTML, replace_arrows
 from ankiops.collection import LOCAL_MEDIA_DIR
 from ankiops.math_delimiters import (
     normalize_escaped_math_delimiters,
@@ -62,7 +63,7 @@ class AnkiRenderer(mistune.HTMLRenderer):
         return html
 
     def text(self, text: str) -> str:
-        return text
+        return replace_arrows(text, ARROWS_TO_HTML)
 
     def heading(self, text: str, level: int, **attrs: Any) -> str:
         return f"<h{level}>{text}</h{level}>"
@@ -85,6 +86,12 @@ class AnkiRenderer(mistune.HTMLRenderer):
 
         if info:
             lang = info.strip().split(None, 1)[0]
+            if lang.lower() == "mermaid":
+                return (
+                    '<pre><code class="language-mermaid">'
+                    + escape_text(code)
+                    + "</code></pre>"
+                )
             try:
                 lexer = get_lexer_by_name(lang)
                 highlighted = cast(str, highlight(code, lexer, _PYGMENTS_FORMATTER))
@@ -122,14 +129,6 @@ class MarkdownToHTML:
         # Normalize NBSP to space
         markdown = markdown.replace("\u00a0", " ")
         markdown = normalize_escaped_math_delimiters(markdown)
-
-        # Arrow replacements: Replace before parsing to avoid conflicts
-        # with markdown syntax (== is used for highlighting)
-        markdown = (
-            markdown.replace("==>", "\u21d2")
-            .replace("-->", "\u2192")
-            .replace("=/=", "\u2260")
-        )
 
         markdown = _LINK_WITH_PARENS_RE.sub(r"[\1](<\2>)", markdown)
         html: str = self._md(markdown)  # type: ignore[assignment]

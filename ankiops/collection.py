@@ -192,6 +192,8 @@ def _setup_vscode_settings(collection_root: Path) -> None:
             "editor.experimentalGpuAcceleration": "on",
             # "workbench.editorAssociations": {"*.md": "vscode.markdown.editor"},
             # built-in Markdown editor is not performant enough for large decks yet
+            "markdown.editor.insertActions.enabled": True,
+            "markdown-mermaid.interactiveEditing.enabled": True,
             "[markdown]": {
                 "editor.formatOnSave": False,
                 "editor.wordWrap": "wordWrapColumn",

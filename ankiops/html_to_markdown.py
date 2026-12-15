@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
 from html_to_markdown import ConversionOptions
 from html_to_markdown import convert as convert_html_to_markdown
 
+from ankiops.arrow_syntax import ARROWS_TO_MARKDOWN, replace_arrows_outside_fenced_code
 from ankiops.collection import LOCAL_MEDIA_DIR
 from ankiops.math_delimiters import MATH_SEGMENT_RE, normalize_escaped_math_delimiters
 
@@ -363,12 +364,7 @@ class HTMLToMarkdown:
         # Normalize NBSP to space
         md = md.replace("\u00a0", " ")
 
-        # Arrow replacements (convert Unicode arrows back to ASCII)
-        md = (
-            md.replace("\u2192", "-->")
-            .replace("\u21d2", "==>")
-            .replace("\u2260", "=/=")
-        )
+        md = replace_arrows_outside_fenced_code(md, ARROWS_TO_MARKDOWN)
 
         def _normalize_code_blocks(match: re.Match[str]) -> str:
             content = match.group(1)

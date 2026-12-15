@@ -208,3 +208,5 @@
     <div id="more">{{edit:More}}</div>
 </div>
 {{/More}}
+
+<script src="_ankiops_mermaid_renderer.js"></script>

@@ -154,6 +154,44 @@ def test_load_custom_from_dir() -> None:
         )
 
 
+def test_custom_note_type_templates_are_not_rewritten(tmp_path: Path) -> None:
+    note_types = tmp_path / "note_types"
+    note_type_dir = note_types / "Custom"
+    note_type_dir.mkdir(parents=True)
+    (note_type_dir / "note_type.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "fields": [{"name": "Term", "label": "TM:", "identifying": True}],
+                "styling": "style.css",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (note_type_dir / "style.css").write_text("", encoding="utf-8")
+    _write_basic_template_pair(note_type_dir)
+
+    config = DeckFileHarness().load_note_types(note_types)[0]
+
+    assert len(config.templates) == 1
+    template = config.templates[0]
+    assert template.front == "{{Term}}"
+    assert template.back == "{{FrontSide}}<hr id=answer>{{Definition}}"
+
+
+def test_default_note_type_templates_explicitly_load_mermaid_renderer(
+    default_note_types_dir: Path,
+) -> None:
+    configs = DeckFileHarness().load_note_types(default_note_types_dir)
+
+    assert configs
+    assert all(
+        '<script src="_ankiops_mermaid_renderer.js"></script>' in template.front
+        and '<script src="_ankiops_mermaid_renderer.js"></script>' in template.back
+        for config in configs
+        for template in config.templates
+    )
+
+
 def test_note_type_load_missing_dir_fails(tmp_path: Any) -> None:
     fs = DeckFileHarness()
     with pytest.raises(ValueError, match="directory not found"):

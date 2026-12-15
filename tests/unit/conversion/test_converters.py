@@ -265,6 +265,36 @@ def test_python_code_blocks_keep_language_and_text(
     assert "'hello'" in back_to_markdown
 
 
+def test_mermaid_fences_keep_source_and_roundtrip_arrows_and_html(
+    md_to_html: Any, html_to_md: Any
+) -> None:
+    markdown = (
+        "```mermaid\n"
+        "flowchart LR\n"
+        "    A[Question] --> B[Answer & review]\n"
+        "    B ==> C[Use <b>source</b>]\n"
+        "```"
+    )
+
+    html = md_to_html.convert(markdown)
+
+    assert '<pre><code class="language-mermaid">' in html
+    assert "A[Question] --&gt; B[Answer &amp; review]" in html
+    assert "B ==&gt; C[Use &lt;b&gt;source&lt;/b&gt;]" in html
+    assert html_to_md.convert(html) == markdown
+
+
+def test_arrows_in_code_fences_are_not_rewritten(
+    md_to_html: Any, html_to_md: Any
+) -> None:
+    markdown = "```text\nA --> B, Unicode → stays Unicode\n```"
+
+    html = md_to_html.convert(markdown)
+
+    assert "A --&gt; B, Unicode → stays Unicode" in html
+    assert html_to_md.convert(html) == markdown
+
+
 def test_bullet_html_with_line_breaks_and_images_is_exported_readably(
     html_to_md: Any,
 ) -> None:

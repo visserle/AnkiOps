@@ -148,3 +148,5 @@
         document.getElementById("content_display").innerHTML = result;
     })();
 </script>
+
+<script src="_ankiops_mermaid_renderer.js"></script>

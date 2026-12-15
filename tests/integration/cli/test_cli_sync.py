@@ -295,6 +295,8 @@ def test_run_fa_logs_real_media_status(world: Any, caplog: Any) -> None:
     assert "Media: 1 files checked" in caplog.text
     assert "1 hashed" in caplog.text
     assert "1 synced" in caplog.text
+    assert (world.mock_anki.media_dir / "_ankiops_mermaid_renderer.js").is_file()
+    assert (world.mock_anki.media_dir / "_ankiops_mermaid_12_4_1.js").is_file()
 
 
 def test_run_fa_reuses_note_type_sync_cache_on_second_run(
@@ -358,6 +360,8 @@ def test_run_af_logs_missing_anki_media_summary(world: Any, caplog: Any) -> None
 
     assert "Media: 1 files checked" in caplog.text
     assert "0 pulled, 1 missing in Anki" in caplog.text
+    assert (world.mock_anki.media_dir / "_ankiops_mermaid_renderer.js").is_file()
+    assert (world.mock_anki.media_dir / "_ankiops_mermaid_12_4_1.js").is_file()
 
 
 def test_cli_version_flag_prints_package_version(capsys: Any) -> None:

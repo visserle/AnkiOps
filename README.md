@@ -47,7 +47,7 @@ A: 1, 3
 
 The three notes represent a question-answer note, a cloze deletion note, and a multiple-choice note. Notes types are inferred automatically by the used labels (e.g. `Q:`, `A:`) for the card fields (Question, Answer). Labels and note types are fully customizable.
 
-You can use any Markdown syntax (except the horizontal rule) in the note content, including italics, bold text, lists, tables, images, math equations, syntax-highlighted code blocks, and more. AnkiOps automatically converts Markdown to HTML for Anki, and back to Markdown when syncing from Anki.
+You can use any Markdown syntax (except the horizontal rule) in the note content, including italics, bold text, lists, tables, images, math equations, syntax-highlighted code blocks, and Mermaid diagrams. AnkiOps automatically converts Markdown to HTML for Anki, and back to Markdown when syncing from Anki.
 
 After the first import into Anki (`ankiops files-to-anki`), AnkiOps adds metadata comments for each note:
 

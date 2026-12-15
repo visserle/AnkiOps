@@ -63,6 +63,8 @@ ankiops = [
     "default_note_types/**/*.anki",
     "default_note_types/**/*.css",
     "default_note_types/**/*.yaml",
+    "default_note_types/*.js",
+    "default_note_types/*.LICENSE",
     "collab/resources/.gitignore",
     "collab/resources/README.md",
     "llm/resources/*.yaml",

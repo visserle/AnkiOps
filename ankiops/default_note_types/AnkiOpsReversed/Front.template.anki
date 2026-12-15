@@ -8,3 +8,5 @@
 {{^Divider}}
 <div class="hr-without-text"></div>
 {{/Divider}}
+
+<script src="_ankiops_mermaid_renderer.js"></script>
