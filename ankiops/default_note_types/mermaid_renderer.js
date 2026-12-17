@@ -27,6 +27,7 @@
             mermaid.render(id, block.textContent).then(function (result) {
                 var wrapper = document.createElement("div");
                 wrapper.className = "ankiops-mermaid";
+                wrapper.style.fontWeight = "normal";
                 wrapper.style.maxWidth = "100%";
                 wrapper.style.overflowX = "auto";
                 wrapper.innerHTML = result.svg;
