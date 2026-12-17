@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from ankiops.sync.state import SyncState
 
 logger = logging.getLogger(__name__)
-MERMAID_LIBRARY_FILENAME = "_ankiops_mermaid_12_4_1.js"
+MERMAID_LIBRARY_FILENAME = "_ankiops_mermaid_13_0_0.js"
 _NoteTypeCacheValue = tuple[tuple[tuple[str, int, int], ...], list["NoteType"]]
 _NOTE_TYPE_CACHE: dict[Path, _NoteTypeCacheValue] = {}
 
@@ -504,6 +504,7 @@ def eject_default_note_types(dst_dir: Path) -> None:
                 "*.pyc",
                 "mermaid.min.js",
                 "mermaid.LICENSE",
+                "mermaid.THIRD_PARTY_NOTICES",
             ),
         )
     logger.debug("Ejected built-in note types to %s", dst_dir)

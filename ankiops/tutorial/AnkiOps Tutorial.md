@@ -43,6 +43,20 @@ E: *Everything renders beautifully on desktop and mobile.*
 
 ---
 
+Q: From version 0.7 onward, AnkiOps also supports…
+A: Mermaid diagrams.
+E: 
+```mermaid
+flowchart TD
+    A[Christmas] -->|Get money| B(Go shopping)
+    B --> C{Let me think}
+    C -->|One| D[Laptop]
+    C -->|Two| E[iPhone]
+    C -->|Three| F[fa:fa-car Car]
+```
+
+---
+
 Q: How do I get started?
 A: Run `ankiops fa` to sync files --> Anki
 
