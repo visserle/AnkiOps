@@ -45,7 +45,8 @@ E: *Everything renders beautifully on desktop and mobile.*
 
 Q: From version 0.7 onward, AnkiOps also supports…
 A: Mermaid diagrams.
-E: 
+E: For more examples, see the [Mermaid documentation](https://mermaid.ai/open-source/syntax/all-examples.html).
+
 ```mermaid
 flowchart TD
     A[Christmas] -->|Get money| B(Go shopping)
