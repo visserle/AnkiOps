@@ -41,6 +41,24 @@ def test_back_template_keeps_show_all_toggle(template_dir: Any) -> None:
     assert "ankiOpsMermaidToggleHideAllV13(show)" in template
 
 
+def test_hidden_clozes_use_italic_placeholders(template_dir: Any) -> None:
+    front = (template_dir / "Front.template.anki").read_text(encoding="utf-8")
+    back = (template_dir / "Back.template.anki").read_text(encoding="utf-8")
+    styling = (template_dir / "ClozeHideAllStyling.css").read_text(encoding="utf-8")
+
+    assert "class='cloze' data-ordinal='" in front
+    assert 'data-ordinal=\'" + idx + "\'>[...]</span>"' in front
+    assert "class='inactive-cloze' aria-label='hidden cloze'>[...]</span>" in front
+    assert "class='inactive-cloze' data-cloze-id='" in back
+    assert ">[...]</span>" in back
+    assert 'el.innerHTML = "[...]";' in back
+    assert "color: inherit;" in styling
+    assert "font-weight: normal;" in styling
+    assert "font-style: italic;" in styling
+    assert ".inactive-cloze.revealed" in styling
+    assert "font-style: normal;" in styling
+
+
 @pytest.mark.parametrize(
     ("filename", "side"),
     [("Front.template.anki", "front"), ("Back.template.anki", "back")],

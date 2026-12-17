@@ -39,6 +39,16 @@ const result = input.cases.map(item => {
     front: api.replaceMarkedText(front.source, front.clozes),
     back: api.replaceMarkedText(back.source, back.clozes),
     backShown: api.replaceMarkedText(backShown.source, backShown.clozes),
+    frontClozes: front.clozes.map(cloze => ({
+      display: cloze.display,
+      placeholder: cloze.placeholder,
+      className: cloze.className
+    })),
+    backClozes: back.clozes.map(cloze => ({
+      display: cloze.display,
+      placeholder: cloze.placeholder,
+      className: cloze.className
+    })),
     parsedClozes: api.parseClozeSource(item.source).clozes.map(cloze => ({
       ordinals: cloze.ordinals,
       hint: cloze.hint
@@ -152,7 +162,9 @@ def test_nested_clozes_and_literal_mermaid_braces_are_distinguished() -> None:
 
 
 def test_hide_all_collapses_answers_until_show_all() -> None:
-    source = 'flowchart LR\nA["{{c1::active}} / {{c2::hidden}}"]'
+    source = (
+        'flowchart LR\nA["{{c1::active::active hint}} / {{c2::hidden::hidden hint}}"]'
+    )
     result = _run_renderer_helpers(
         {"cases": [{"source": source, "active": ["1"], "hideInactive": True}]}
     )[0]
@@ -162,5 +174,13 @@ def test_hide_all_collapses_answers_until_show_all() -> None:
     assert "hidden" not in result["frontSource"]
     assert result["back"] == 'flowchart LR\nA["active / [...]"]'
     assert result["backShown"] == 'flowchart LR\nA["active / hidden"]'
+    assert result["frontClozes"] == [
+        {"display": "[...]", "placeholder": True, "className": "cloze"},
+        {"display": "[...]", "placeholder": True, "className": "inactive-cloze"},
+    ]
+    assert result["backClozes"] == [
+        {"display": "active", "placeholder": False, "className": "cloze"},
+        {"display": "[...]", "placeholder": True, "className": "inactive-cloze"},
+    ]
     assert "hidden" not in result["backSource"]
     assert "hidden" in result["backShownSource"]

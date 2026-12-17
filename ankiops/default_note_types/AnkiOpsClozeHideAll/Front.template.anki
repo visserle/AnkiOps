@@ -136,13 +136,11 @@
         var activeIdx = detectActiveIndex(clozeIndices);
 
         // Render with detected active index
-        var result = raw.replace(clozePattern, function (match, idx, inner) {
-            var parsed = parseInner(inner);
+        var result = raw.replace(clozePattern, function (match, idx) {
             if (idx === activeIdx) {
-                var displayTxt = parsed.hint ? "[" + parsed.hint + "]" : "[...]";
-                return "<span class='cloze' data-ordinal='" + idx + "'>" + displayTxt + "</span>";
+                return "<span class='cloze' data-ordinal='" + idx + "'>[...]</span>";
             }
-            return "<span class='inactive-cloze' aria-label='hidden cloze'></span>";
+            return "<span class='inactive-cloze' aria-label='hidden cloze'>[...]</span>";
         });
 
         document.getElementById("content_display").innerHTML = result;

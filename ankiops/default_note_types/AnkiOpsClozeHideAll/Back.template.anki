@@ -141,7 +141,7 @@
             hiddenCounter += 1;
             var id = "inactive-" + hiddenCounter;
             hiddenContentById[id] = content;
-            return "<span class='inactive-cloze' data-cloze-id='" + id + "'></span>";
+            return "<span class='inactive-cloze' data-cloze-id='" + id + "'>[...]</span>";
         }
 
         // Render: active cloze revealed, inactive clozes hidden
@@ -172,7 +172,7 @@
                     el.classList.add("revealed");
                 } else {
                     el.classList.remove("revealed");
-                    el.innerHTML = "";
+                    el.innerHTML = "[...]";
                 }
             }
 

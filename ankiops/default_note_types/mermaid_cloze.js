@@ -103,7 +103,7 @@
 
             if (collapse) {
                 var placeholder =
-                    options.isFront && active && node.hint
+                    !options.hideInactive && options.isFront && active && node.hint
                         ? "[" + node.hint + "]"
                         : "[...]";
                 var id = clozes.length + 1;
@@ -111,7 +111,11 @@
                     id: id,
                     display: placeholder,
                     placeholder: true,
-                    className: active ? "cloze" : null
+                    className: active
+                        ? "cloze"
+                        : options.hideInactive
+                          ? "inactive-cloze"
+                          : null
                 });
                 output +=
                     markerStart(id) + placeholderFiller(placeholder) + MARK_END;
@@ -302,16 +306,19 @@
         return { parts: parts, currentId: currentId };
     }
 
-    function makeClozeElement(doc, text, isSvg) {
+    function makeClozeElement(doc, text, isSvg, className) {
         var element;
+        className = className || "cloze";
         if (isSvg) {
             element = doc.createElementNS(SVG_NS, "tspan");
-            element.setAttribute("class", "cloze");
-            // SVG text needs fill=currentColor for Anki's .cloze color to apply.
-            element.setAttribute("fill", "currentColor");
+            element.setAttribute("class", className);
+            if (className === "cloze") {
+                // SVG text needs fill=currentColor for Anki's .cloze color to apply.
+                element.setAttribute("fill", "currentColor");
+            }
         } else {
             element = doc.createElement("span");
-            element.className = "cloze";
+            element.className = className;
         }
         element.textContent = text;
         return element;
@@ -352,8 +359,13 @@
                 }
                 if (!text) return;
 
-                if (cloze.className === "cloze") {
-                    fragment.appendChild(makeClozeElement(doc, text, isSvg));
+                if (
+                    cloze.className === "cloze" ||
+                    cloze.className === "inactive-cloze"
+                ) {
+                    fragment.appendChild(
+                        makeClozeElement(doc, text, isSvg, cloze.className)
+                    );
                 } else {
                     fragment.appendChild(doc.createTextNode(text));
                 }
