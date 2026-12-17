@@ -176,21 +176,11 @@
                 }
             }
 
-            var diagramClozes = document.querySelectorAll(
-                ".ankiops-mermaid-inactive-cloze"
-            );
-            for (var diagramIdx = 0; diagramIdx < diagramClozes.length; diagramIdx++) {
-                var diagramCloze = diagramClozes[diagramIdx];
-                diagramCloze.textContent = show
-                    ? diagramCloze.ankiOpsMermaidAnswerSegment || ""
-                    : diagramCloze.ankiOpsMermaidShowPrompt
-                      ? "[...]"
-                      : "";
-                diagramCloze.classList.toggle("revealed", show);
-            }
-
             this.setAttribute("data-state", show ? "shown" : "hidden");
             this.textContent = show ? "Hide All" : "Show All";
+            if (typeof window.ankiOpsMermaidToggleHideAllV13 === "function") {
+                window.ankiOpsMermaidToggleHideAllV13(show);
+            }
         });
     })();
 </script>

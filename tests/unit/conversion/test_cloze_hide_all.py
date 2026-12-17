@@ -38,7 +38,7 @@ def test_back_template_keeps_show_all_toggle(template_dir: Any) -> None:
     assert 'id="cloze_toggle"' in template
     assert "Show All" in template
     assert "Hide All" in template
-    assert ".ankiops-mermaid-inactive-cloze" in template
+    assert "ankiOpsMermaidToggleHideAllV13(show)" in template
 
 
 @pytest.mark.parametrize(

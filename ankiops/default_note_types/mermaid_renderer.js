@@ -33,6 +33,11 @@
         return document.querySelector(nightModeSelector) !== null;
     }
 
+    function isShowAllEnabled() {
+        var toggle = document.getElementById("cloze_toggle");
+        return !!(toggle && toggle.getAttribute("data-state") === "shown");
+    }
+
     function nextRenderId() {
         window.ankiOpsMermaidRenderCountV13 =
             (window.ankiOpsMermaidRenderCountV13 || 0) + 1;
@@ -66,9 +71,8 @@
             Number.isFinite(diagramFontSize) &&
             diagramFontSize > 0
         ) {
-            // Mermaid's SVG is sized to its own font. Cap its width at the
-            // scale where diagram labels match surrounding card text. Since
-            // the SVG remains width:100%, narrower cards still shrink it to fit.
+            // Cap the SVG at the scale where labels match card text. Since it
+            // remains width:100%, narrower cards still shrink it to fit.
             var targetWidth = viewBox.width * cardFontSize / diagramFontSize;
             svg.style.maxWidth = targetWidth.toFixed(2) + "px";
         } else {
@@ -76,15 +80,7 @@
         }
     }
 
-    function renderDiagram(
-        mermaid,
-        wrapper,
-        source,
-        clozes,
-        isFront,
-        hideInactive,
-        onRendered
-    ) {
+    function renderDiagram(mermaid, wrapper, source, clozes, onRendered) {
         var darkMode = isNightMode();
         var renderRequest = (wrapper.ankiOpsMermaidRenderRequest || 0) + 1;
         wrapper.ankiOpsMermaidRenderRequest = renderRequest;
@@ -98,27 +94,14 @@
         mermaid.render(nextRenderId(), source, renderOptions).then(function (result) {
             if (wrapper.ankiOpsMermaidRenderRequest !== renderRequest) return;
             if (darkMode !== isNightMode()) {
-                renderDiagram(
-                    mermaid,
-                    wrapper,
-                    source,
-                    clozes,
-                    isFront,
-                    hideInactive,
-                    onRendered
-                );
+                renderDiagram(mermaid, wrapper, source, clozes, onRendered);
                 return;
             }
+            if (onRendered && onRendered() === false) return;
             wrapper.innerHTML = result.svg;
-            if (onRendered) onRendered();
             styleWrapper(wrapper);
             if (clozeRenderer) {
-                clozeRenderer.restoreClozeMarkers(
-                    wrapper,
-                    clozes,
-                    isFront,
-                    hideInactive
-                );
+                clozeRenderer.restoreClozeMarkers(wrapper, clozes);
             }
         }).catch(function (error) {
             console.warn("AnkiOps could not render a Mermaid diagram.", error);
@@ -140,9 +123,7 @@
                     mermaid,
                     wrapper,
                     wrapper.getAttribute("data-ankiops-mermaid-source"),
-                    wrapper.ankiOpsMermaidClozes || [],
-                    wrapper.ankiOpsMermaidClozeFront === true,
-                    wrapper.ankiOpsMermaidHideInactive === true
+                    wrapper.ankiOpsMermaidClozes || []
                 );
             });
         });
@@ -170,13 +151,28 @@
 
     loadMermaid.then(function (mermaid) {
         if (!mermaid) return;
-        // Mermaid v13 freezes the global config after initialize(); keep the
+        // Mermaid v13 freezes its global config after initialize(); keep the
         // Anki-specific light/dark theme on each render instead.
         if (!window.ankiOpsMermaidInitializedV13) {
             mermaid.initialize({ startOnLoad: false, securityLevel: "strict" });
             window.ankiOpsMermaidInitializedV13 = true;
         }
         observeNightMode(mermaid);
+
+        window.ankiOpsMermaidToggleHideAllV13 = function (showAll) {
+            var diagrams = document.querySelectorAll(
+                ".ankiops-mermaid[data-ankiops-mermaid-hide-all='true']"
+            );
+            Array.prototype.forEach.call(diagrams, function (wrapper) {
+                var variants = wrapper.ankiOpsMermaidSourceVariants;
+                if (!variants) return;
+                var variant = showAll ? variants.shown : variants.hidden;
+                if (!variant) return;
+                wrapper.ankiOpsMermaidClozes = variant.clozes;
+                wrapper.setAttribute("data-ankiops-mermaid-source", variant.source);
+                renderDiagram(mermaid, wrapper, variant.source, variant.clozes);
+            });
+        };
 
         var rawSources = [];
         var activeClozes = [];
@@ -211,35 +207,78 @@
 
             var source = block.textContent || "";
             var clozes = [];
+            var variants = null;
             if (
                 clozeRenderer &&
                 rawSources.length === blocks.length &&
-                activeClozes.length
+                (activeClozes.length || hideInactiveClozes)
             ) {
-                var prepared = clozeRenderer.prepareClozeSource(
-                    rawSources[index],
-                    activeClozes,
-                    hideInactiveClozes
-                );
-                source = prepared.source;
-                clozes = prepared.clozes;
+                function prepare(showAll) {
+                    return clozeRenderer.prepareClozeSource(
+                        rawSources[index],
+                        activeClozes,
+                        {
+                            isFront: isClozeFront,
+                            hideInactive: hideInactiveClozes,
+                            showAll: showAll
+                        }
+                    );
+                }
+
+                if (hideInactiveClozes) {
+                    variants = {
+                        hidden: prepare(false),
+                        shown: isClozeFront ? null : prepare(true)
+                    };
+                    var initialVariant = isShowAllEnabled()
+                        ? variants.shown
+                        : variants.hidden;
+                    source = initialVariant.source;
+                    clozes = initialVariant.clozes;
+                } else {
+                    var prepared = prepare(false);
+                    source = prepared.source;
+                    clozes = prepared.clozes;
+                }
             }
 
             wrapper.setAttribute("data-ankiops-mermaid-source", source);
             wrapper.ankiOpsMermaidClozes = clozes;
-            wrapper.ankiOpsMermaidClozeFront = isClozeFront;
-            wrapper.ankiOpsMermaidHideInactive = hideInactiveClozes;
+            if (variants) {
+                wrapper.setAttribute("data-ankiops-mermaid-hide-all", "true");
+                wrapper.ankiOpsMermaidSourceVariants = variants;
+            }
             styleWrapper(wrapper);
             renderDiagram(
                 mermaid,
                 wrapper,
                 source,
                 clozes,
-                isClozeFront,
-                hideInactiveClozes,
                 function () {
                     if (container && container.parentNode) {
                         container.replaceWith(wrapper);
+                    }
+                    if (variants) {
+                        var currentVariant = isShowAllEnabled()
+                            ? variants.shown
+                            : variants.hidden;
+                        if (
+                            currentVariant.source !==
+                            wrapper.getAttribute("data-ankiops-mermaid-source")
+                        ) {
+                            wrapper.ankiOpsMermaidClozes = currentVariant.clozes;
+                            wrapper.setAttribute(
+                                "data-ankiops-mermaid-source",
+                                currentVariant.source
+                            );
+                            renderDiagram(
+                                mermaid,
+                                wrapper,
+                                currentVariant.source,
+                                currentVariant.clozes
+                            );
+                            return false;
+                        }
                     }
                 }
             );
