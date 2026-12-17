@@ -91,6 +91,8 @@ def test_anonymous_clone_disables_credentials_and_prompts(
     args, kwargs = calls[0]
     assert args[:3] == ["git", "-c", "credential.helper="]
     assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
+    assert kwargs["encoding"] == "utf-8"
+    assert kwargs["errors"] == "surrogateescape"
 
 
 def test_failed_git_command_exposes_stderr_to_callers_and_debug_log(
@@ -264,12 +266,25 @@ def test_git_snapshot_collection_path_keeps_broad_behavior(tmp_path: Any) -> Non
     assert _git_status(tmp_path) == ""
 
 
-def test_status_lines_keep_unicode_paths_readable(tmp_path: Any) -> None:
+def test_status_lines_keep_unicode_paths_readable_on_cp950_locale(
+    tmp_path: Any, monkeypatch: Any
+) -> None:
     _init_git_repo(tmp_path)
-    path = tmp_path / "Déck Ω — punctuation!.md"
-    path.write_text("content\n", encoding="utf-8")
+    names = ["測試.md", "Déck Ω — punctuation!.md"]
+    for name in names:
+        (tmp_path / name).write_text("content\n", encoding="utf-8")
 
-    assert GitRepository(tmp_path).status_lines() == ["?? Déck Ω — punctuation!.md"]
+    real_run = subprocess.run
+
+    def run_with_cp950_default(args: Any, **kwargs: Any) -> Any:
+        kwargs.setdefault("encoding", "cp950")
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr("ankiops.git.subprocess.run", run_with_cp950_default)
+
+    assert set(GitRepository(tmp_path).status_lines()) == {
+        f"?? {name}" for name in names
+    }
 
 
 def test_diff_name_status_preserves_unicode_spaces_and_rename_paths(

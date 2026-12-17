@@ -25,6 +25,8 @@ _LABELED_CREDENTIAL = re.compile(
 _GITHUB_TOKEN = re.compile(
     r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"
 )
+_GIT_TEXT_ENCODING = "utf-8"
+_GIT_TEXT_ERRORS = "surrogateescape"
 
 
 class GitCommandError(subprocess.CalledProcessError):
@@ -74,6 +76,8 @@ class GitRepository:
                 command,
                 cwd=self.root,
                 text=True,
+                encoding=_GIT_TEXT_ENCODING,
+                errors=_GIT_TEXT_ERRORS,
                 capture_output=True,
                 check=check,
                 input=input_text,
@@ -129,6 +133,8 @@ class GitRepository:
         subprocess.run(
             args,
             text=True,
+            encoding=_GIT_TEXT_ENCODING,
+            errors=_GIT_TEXT_ERRORS,
             capture_output=True,
             check=True,
             env=env,
