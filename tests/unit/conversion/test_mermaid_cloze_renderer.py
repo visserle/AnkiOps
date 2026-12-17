@@ -24,12 +24,26 @@ def _run_renderer_helpers(payload: dict[str, Any]) -> Any:
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const api = require(input.helper);
 const result = input.cases.map(item => {
-  const prepared = api.prepareClozeSource(item.source, item.active);
+  const prepared = api.prepareClozeSource(
+    item.source,
+    item.active,
+    item.hideInactive
+  );
   return {
     source: prepared.source,
     clozes: prepared.clozes,
-    front: api.replaceMarkedText(prepared.source, prepared.clozes, true),
-    back: api.replaceMarkedText(prepared.source, prepared.clozes, false),
+    front: api.replaceMarkedText(
+      prepared.source,
+      prepared.clozes,
+      true,
+      item.hideInactive
+    ),
+    back: api.replaceMarkedText(
+      prepared.source,
+      prepared.clozes,
+      false,
+      item.hideInactive
+    ),
     parsedClozes: api.parseClozeSource(item.source).clozes.map(cloze => ({
       ordinals: cloze.ordinals,
       hint: cloze.hint
@@ -83,7 +97,9 @@ def test_active_cloze_is_rendered_with_full_answer_and_same_front_back_source() 
     )
 
     assert front["source"] == back["source"]
-    assert front["clozes"] == [{"id": 1, "answer": "Rect", "placeholder": "[shape]"}]
+    assert front["clozes"] == [
+        {"id": 1, "active": True, "answer": "Rect", "placeholder": "[shape]"}
+    ]
     assert front["front"] == (
         'flowchart LR\nA --> C(Rounds [shape])\nC --> D["Rhombus"]'
     )
@@ -112,7 +128,12 @@ def test_nested_clozes_and_literal_mermaid_braces_are_distinguished() -> None:
     result = _run_renderer_helpers({"cases": [{"source": source, "active": ["1"]}]})[0]
 
     assert result["clozes"] == [
-        {"id": 1, "answer": "outer inner", "placeholder": "[hint]"}
+        {
+            "id": 1,
+            "active": True,
+            "answer": "outer inner",
+            "placeholder": "[hint]",
+        }
     ]
     assert result["front"] == 'flowchart LR\nA{{Hexagon}} --> B["[hint]"]'
     assert result["back"] == 'flowchart LR\nA{{Hexagon}} --> B["outer inner"]'
@@ -120,3 +141,15 @@ def test_nested_clozes_and_literal_mermaid_braces_are_distinguished() -> None:
         {"ordinals": ["1"], "hint": "hint"},
         {"ordinals": ["2"], "hint": None},
     ]
+
+
+def test_hide_all_marks_inactive_clozes_for_toggle_reveal() -> None:
+    source = 'flowchart LR\nA["{{c1::active}} / {{c2::hidden}}"]'
+    result = _run_renderer_helpers(
+        {"cases": [{"source": source, "active": ["1"], "hideInactive": True}]}
+    )[0]
+
+    assert [cloze["active"] for cloze in result["clozes"]] == [True, False]
+    assert [cloze["answer"] for cloze in result["clozes"]] == ["active", "hidden"]
+    assert result["front"] == 'flowchart LR\nA["[...] / [...]"]'
+    assert result["back"] == 'flowchart LR\nA["active / [...]"]'

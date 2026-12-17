@@ -85,7 +85,7 @@
         );
     }
 
-    function renderClozeNodes(nodes, activeOrdinals, clozes) {
+    function renderClozeNodes(nodes, activeOrdinals, clozes, hideInactive) {
         var output = "";
         nodes.forEach(function (node) {
             if (node.text !== undefined) {
@@ -96,27 +96,31 @@
             var active = node.ordinals.some(function (ordinal) {
                 return activeOrdinals[ordinal] === true;
             });
-            if (active) {
+            if (active || hideInactive) {
                 var id = clozes.length + 1;
                 var answer = answerText(node.children);
                 clozes.push({
                     id: id,
+                    active: active,
                     answer: answer,
-                    placeholder: node.hint ? "[" + node.hint + "]" : "[...]"
+                    placeholder: active && node.hint
+                        ? "[" + node.hint + "]"
+                        : "[...]"
                 });
                 output += markerStart(id) + answer + MARK_END;
             } else {
                 output += renderClozeNodes(
                     node.children,
                     activeOrdinals,
-                    clozes
+                    clozes,
+                    hideInactive
                 );
             }
         });
         return output;
     }
 
-    function prepareClozeSource(source, activeOrdinals) {
+    function prepareClozeSource(source, activeOrdinals, hideInactive) {
         var parsed = parseClozeSource(source);
         var active = Object.create(null);
         (activeOrdinals || []).forEach(function (ordinal) {
@@ -124,12 +128,12 @@
         });
         var clozes = [];
         return {
-            source: renderClozeNodes(parsed.nodes, active, clozes),
+            source: renderClozeNodes(parsed.nodes, active, clozes, hideInactive),
             clozes: clozes
         };
     }
 
-    function replaceMarkedText(source, clozes, isFront) {
+    function replaceMarkedText(source, clozes, isFront, hideInactive) {
         var output = "";
         var currentId = null;
         var lastIndex = 0;
@@ -144,7 +148,9 @@
             } else if (currentId !== null) {
                 var text = source.slice(lastIndex, match.index);
                 var cloze = clozes[currentId - 1];
-                output += isFront && cloze ? cloze.placeholder : text;
+                output += cloze && (isFront || (hideInactive && !cloze.active))
+                    ? cloze.placeholder
+                    : text;
                 currentId = null;
                 lastIndex = MARKER_PATTERN.lastIndex;
             } else {
@@ -156,7 +162,11 @@
         if (currentId !== null) {
             var remaining = source.slice(lastIndex);
             var openCloze = clozes[currentId - 1];
-            output += isFront && openCloze ? openCloze.placeholder : remaining;
+            output += openCloze && (
+                isFront || (hideInactive && !openCloze.active)
+            )
+                ? openCloze.placeholder
+                : remaining;
         } else {
             output += source.slice(lastIndex);
         }
@@ -284,6 +294,20 @@
         return slot;
     }
 
+    function makeInactiveCloze(doc, text, answer, showPrompt, isSvg) {
+        var element;
+        if (isSvg) {
+            element = makeSvgCloze(doc, text, 0);
+        } else {
+            element = doc.createElement("span");
+            element.textContent = text;
+        }
+        element.setAttribute("class", "ankiops-mermaid-inactive-cloze");
+        element.ankiOpsMermaidAnswerSegment = answer;
+        element.ankiOpsMermaidShowPrompt = showPrompt;
+        return element;
+    }
+
     function scanMarkedText(text, currentId) {
         var parts = [];
         var lastIndex = 0;
@@ -319,7 +343,15 @@
         }
     }
 
-    function restoreTextContainer(container, records, isFront, shown, doc) {
+    function restoreTextContainer(
+        container,
+        records,
+        isFront,
+        hideInactive,
+        showAll,
+        shown,
+        doc
+    ) {
         var showText = root.NodeFilter ? root.NodeFilter.SHOW_TEXT : 4;
         var walker = doc.createTreeWalker(container, showText, null, false);
         var textNodes = [];
@@ -343,9 +375,17 @@
                         part.text.length
                     );
                 }
-                if (isFront && cloze && !shown[part.markerId]) {
+                if (isFront && cloze && cloze.active && !shown[part.markerId]) {
                     showPrompt = true;
                     shown[part.markerId] = true;
+                } else if (
+                    hideInactive &&
+                    cloze &&
+                    !cloze.active &&
+                    !shown["inactive-" + part.markerId]
+                ) {
+                    showPrompt = true;
+                    shown["inactive-" + part.markerId] = true;
                 }
                 return {
                     text: part.text,
@@ -370,16 +410,34 @@
                     fragment.appendChild(doc.createTextNode(part.text));
                     return;
                 }
-                if (textElement) {
+                if (hideInactive && !cloze.active) {
+                    var hiddenText = showAll
+                        ? part.text
+                        : part.showPrompt
+                          ? cloze.placeholder
+                          : "";
+                    fragment.appendChild(
+                        makeInactiveCloze(
+                            doc,
+                            hiddenText,
+                            part.text,
+                            part.showPrompt,
+                            !!textElement
+                        )
+                    );
+                } else if (textElement) {
                     if (isFront) {
                         if (part.showPrompt) {
-                            // The original answer's advance keeps following
-                            // text aligned, even when the prompt is shorter.
+                            // The prompt inherits Mermaid's label font size.
+                            // Do not stretch it to the answer width; Mermaid's
+                            // text anchor centers a standalone cloze label.
                             fragment.appendChild(
-                                makeSvgCloze(doc, cloze.placeholder, part.width)
+                                makeSvgCloze(doc, cloze.placeholder, 0)
                             );
                         }
                     } else {
+                        // Preserve the answer's advance if cloze styling (such
+                        // as bold weight) changes its glyph width.
                         fragment.appendChild(makeSvgCloze(doc, part.text, part.width));
                     }
                 } else if (isFront) {
@@ -396,19 +454,37 @@
         });
     }
 
-    function restoreClozeMarkers(wrapper, clozes, isFront) {
+    function restoreClozeMarkers(wrapper, clozes, isFront, hideInactive) {
         if (!clozes || !clozes.length || !root.document) return;
         var doc = root.document;
         var svg = wrapper.querySelector("svg");
         if (!svg) return;
+        var toggle = hideInactive && doc.getElementById("cloze_toggle");
+        var showAll = !!(toggle && toggle.getAttribute("data-state") === "shown");
         var shown = Object.create(null);
         Array.prototype.forEach.call(svg.querySelectorAll("text"), function (element) {
-            restoreTextContainer(element, clozes, isFront, shown, doc);
+            restoreTextContainer(
+                element,
+                clozes,
+                isFront,
+                hideInactive,
+                showAll,
+                shown,
+                doc
+            );
         });
         Array.prototype.forEach.call(
             svg.querySelectorAll("foreignObject"),
             function (element) {
-                restoreTextContainer(element, clozes, isFront, shown, doc);
+                restoreTextContainer(
+                    element,
+                    clozes,
+                    isFront,
+                    hideInactive,
+                    showAll,
+                    shown,
+                    doc
+                );
             }
         );
 
@@ -428,14 +504,24 @@
             MARKER_PATTERN.lastIndex = 0;
         }
         remainingTextNodes.forEach(function (node) {
-            node.nodeValue = replaceMarkedText(node.nodeValue || "", clozes, isFront);
+            node.nodeValue = replaceMarkedText(
+                node.nodeValue || "",
+                clozes,
+                isFront,
+                hideInactive
+            );
         });
         Array.prototype.forEach.call(svg.querySelectorAll("*"), function (element) {
             Array.prototype.slice.call(element.attributes).forEach(function (attribute) {
                 if (MARKER_PATTERN.test(attribute.value)) {
                     element.setAttribute(
                         attribute.name,
-                        replaceMarkedText(attribute.value, clozes, isFront)
+                        replaceMarkedText(
+                            attribute.value,
+                            clozes,
+                            isFront,
+                            hideInactive
+                        )
                     );
                 }
                 MARKER_PATTERN.lastIndex = 0;

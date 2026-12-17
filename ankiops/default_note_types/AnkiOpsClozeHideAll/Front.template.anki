@@ -96,7 +96,7 @@
                 var parsed = parseInner(inner);
                 if (idx === activeIdx) {
                     var display = parsed.hint ? "[" + parsed.hint + "]" : "[...]";
-                    return "<span class='cloze'>" + display + "</span>";
+                    return "<span class='cloze' data-ordinal='" + idx + "'>" + display + "</span>";
                 }
                 return parsed.content;
             });
@@ -140,7 +140,7 @@
             var parsed = parseInner(inner);
             if (idx === activeIdx) {
                 var displayTxt = parsed.hint ? "[" + parsed.hint + "]" : "[...]";
-                return "<span class='cloze'>" + displayTxt + "</span>";
+                return "<span class='cloze' data-ordinal='" + idx + "'>" + displayTxt + "</span>";
             }
             return "<span class='inactive-cloze' aria-label='hidden cloze'></span>";
         });
@@ -149,4 +149,5 @@
     })();
 </script>
 
-<script src="_ankiops_mermaid_renderer.js"></script>
+<script src="_ankiops_mermaid_cloze.js"></script>
+<script src="_ankiops_mermaid_renderer.js" data-ankiops-cloze-side="front" data-ankiops-cloze-mode="hide-all"></script>

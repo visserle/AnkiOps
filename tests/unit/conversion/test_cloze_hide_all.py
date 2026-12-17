@@ -38,6 +38,24 @@ def test_back_template_keeps_show_all_toggle(template_dir: Any) -> None:
     assert 'id="cloze_toggle"' in template
     assert "Show All" in template
     assert "Hide All" in template
+    assert ".ankiops-mermaid-inactive-cloze" in template
+
+
+@pytest.mark.parametrize(
+    ("filename", "side"),
+    [("Front.template.anki", "front"), ("Back.template.anki", "back")],
+)
+def test_templates_enable_mermaid_cloze_hide_all(
+    template_dir: Any, filename: Any, side: Any
+) -> None:
+    template = (template_dir / filename).read_text(encoding="utf-8")
+
+    helper_pos = template.index("_ankiops_mermaid_cloze.js")
+    renderer_pos = template.index("_ankiops_mermaid_renderer.js")
+    assert helper_pos < renderer_pos
+    assert f'data-ankiops-cloze-side="{side}"' in template
+    assert 'data-ankiops-cloze-mode="hide-all"' in template
+    assert "data-ordinal='\" + idx + \"'" in template
 
 
 @pytest.mark.parametrize("filename", ["Front.template.anki", "Back.template.anki"])

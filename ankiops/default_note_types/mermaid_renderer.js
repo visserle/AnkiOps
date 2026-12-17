@@ -1,7 +1,4 @@
 (function () {
-    var blocks = document.querySelectorAll("pre > code.language-mermaid");
-    if (!blocks.length) return;
-
     var currentScript = document.currentScript;
     if (!currentScript) {
         var clozeScripts = document.querySelectorAll(
@@ -13,10 +10,22 @@
         "data-ankiops-cloze-side"
     );
     var isClozeFront = clozeSide === "front";
-    var clozeSourceTemplate = clozeSide && document.getElementById(
-        "ankiops-mermaid-cloze-source"
+    var hideInactiveClozes = currentScript && currentScript.getAttribute(
+        "data-ankiops-cloze-mode"
+    ) === "hide-all";
+    var clozeSourceTemplate = clozeSide && (
+        document.getElementById("ankiops-mermaid-cloze-source") ||
+        (hideInactiveClozes && document.getElementById("hidden_raw"))
+    );
+    var clozeSourceContent = clozeSourceTemplate && (
+        clozeSourceTemplate.content || clozeSourceTemplate
     );
     var clozeRenderer = window.ankiOpsMermaidClozeV13;
+    var blockSelector = hideInactiveClozes
+        ? "#content_display pre > code.language-mermaid"
+        : "pre > code.language-mermaid";
+    var blocks = document.querySelectorAll(blockSelector);
+    if (!blocks.length) return;
 
     var nightModeSelector = ".nightMode, .night_mode, .night-mode";
 
@@ -67,7 +76,15 @@
         }
     }
 
-    function renderDiagram(mermaid, wrapper, source, clozes, isFront, onRendered) {
+    function renderDiagram(
+        mermaid,
+        wrapper,
+        source,
+        clozes,
+        isFront,
+        hideInactive,
+        onRendered
+    ) {
         var darkMode = isNightMode();
         var renderRequest = (wrapper.ankiOpsMermaidRenderRequest || 0) + 1;
         wrapper.ankiOpsMermaidRenderRequest = renderRequest;
@@ -87,6 +104,7 @@
                     source,
                     clozes,
                     isFront,
+                    hideInactive,
                     onRendered
                 );
                 return;
@@ -95,7 +113,12 @@
             if (onRendered) onRendered();
             styleWrapper(wrapper);
             if (clozeRenderer) {
-                clozeRenderer.restoreClozeMarkers(wrapper, clozes, isFront);
+                clozeRenderer.restoreClozeMarkers(
+                    wrapper,
+                    clozes,
+                    isFront,
+                    hideInactive
+                );
             }
         }).catch(function (error) {
             console.warn("AnkiOps could not render a Mermaid diagram.", error);
@@ -118,7 +141,8 @@
                     wrapper,
                     wrapper.getAttribute("data-ankiops-mermaid-source"),
                     wrapper.ankiOpsMermaidClozes || [],
-                    wrapper.ankiOpsMermaidClozeFront === true
+                    wrapper.ankiOpsMermaidClozeFront === true,
+                    wrapper.ankiOpsMermaidHideInactive === true
                 );
             });
         });
@@ -159,17 +183,16 @@
         var rawFieldText = "";
         if (
             clozeRenderer &&
-            clozeSourceTemplate &&
-            clozeSourceTemplate.content &&
-            clozeSourceTemplate.content.querySelectorAll
+            clozeSourceContent &&
+            clozeSourceContent.querySelectorAll
         ) {
-            var rawBlocks = clozeSourceTemplate.content.querySelectorAll(
+            var rawBlocks = clozeSourceContent.querySelectorAll(
                 "pre > code.language-mermaid"
             );
             Array.prototype.forEach.call(rawBlocks, function (block) {
                 rawSources.push(block.textContent || "");
             });
-            rawFieldText = clozeSourceTemplate.content.textContent || "";
+            rawFieldText = clozeSourceContent.textContent || "";
             if (rawSources.length === blocks.length) {
                 activeClozes = clozeRenderer.activeOrdinals(
                     rawSources,
@@ -195,7 +218,8 @@
             ) {
                 var prepared = clozeRenderer.prepareClozeSource(
                     rawSources[index],
-                    activeClozes
+                    activeClozes,
+                    hideInactiveClozes
                 );
                 source = prepared.source;
                 clozes = prepared.clozes;
@@ -204,6 +228,7 @@
             wrapper.setAttribute("data-ankiops-mermaid-source", source);
             wrapper.ankiOpsMermaidClozes = clozes;
             wrapper.ankiOpsMermaidClozeFront = isClozeFront;
+            wrapper.ankiOpsMermaidHideInactive = hideInactiveClozes;
             styleWrapper(wrapper);
             renderDiagram(
                 mermaid,
@@ -211,6 +236,7 @@
                 source,
                 clozes,
                 isClozeFront,
+                hideInactiveClozes,
                 function () {
                     if (container && container.parentNode) {
                         container.replaceWith(wrapper);
