@@ -40,9 +40,30 @@
         wrapper.style.maxWidth = "100%";
         wrapper.style.overflowX = "auto";
         var svg = wrapper.firstElementChild;
-        if (svg) {
+        if (!svg) return;
+
+        svg.style.width = "100%";
+        svg.style.height = "auto";
+        var label = svg.querySelector("text");
+        var viewBox = svg.viewBox && svg.viewBox.baseVal;
+        var cardFontSize = parseFloat(window.getComputedStyle(wrapper).fontSize);
+        var diagramFontSize = label && parseFloat(
+            window.getComputedStyle(label).fontSize
+        );
+        if (
+            viewBox &&
+            viewBox.width > 0 &&
+            Number.isFinite(cardFontSize) &&
+            Number.isFinite(diagramFontSize) &&
+            diagramFontSize > 0
+        ) {
+            // Mermaid's SVG is sized to its own font. Cap its width at the
+            // scale where diagram labels match surrounding card text. Since
+            // the SVG remains width:100%, narrower cards still shrink it to fit.
+            var targetWidth = viewBox.width * cardFontSize / diagramFontSize;
+            svg.style.maxWidth = targetWidth.toFixed(2) + "px";
+        } else {
             svg.style.maxWidth = "100%";
-            svg.style.height = "auto";
         }
     }
 
@@ -71,8 +92,8 @@
                 return;
             }
             wrapper.innerHTML = result.svg;
-            styleWrapper(wrapper);
             if (onRendered) onRendered();
+            styleWrapper(wrapper);
             if (clozeRenderer) {
                 clozeRenderer.restoreClozeMarkers(wrapper, clozes, isFront);
             }
