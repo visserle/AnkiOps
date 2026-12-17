@@ -1,3 +1,5 @@
 {{cloze:Text}}
 
-<script src="_ankiops_mermaid_renderer.js"></script>
+<template id="ankiops-mermaid-cloze-source">{{Text}}</template>
+<script src="_ankiops_mermaid_cloze.js"></script>
+<script src="_ankiops_mermaid_renderer.js" data-ankiops-cloze-side="front"></script>

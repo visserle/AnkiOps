@@ -1,5 +1,7 @@
 {{edit:cloze:Text}}
 
+<template id="ankiops-mermaid-cloze-source">{{Text}}</template>
+
 <hr>
 
 {{#Extra}}
@@ -27,4 +29,5 @@
 </div>
 {{/More}}
 
-<script src="_ankiops_mermaid_renderer.js"></script>
+<script src="_ankiops_mermaid_cloze.js"></script>
+<script src="_ankiops_mermaid_renderer.js" data-ankiops-cloze-side="back"></script>

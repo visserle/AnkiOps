@@ -478,6 +478,7 @@ def sync_note_type_assets(anki: "Anki", configs: list[NoteType]) -> None:
 def _sync_mermaid_assets(anki: "Anki") -> None:
     media_dir = anki.get_media_dir()
     assets = (
+        ("mermaid_cloze.js", "_ankiops_mermaid_cloze.js"),
         ("mermaid_renderer.js", "_ankiops_mermaid_renderer.js"),
         ("mermaid.min.js", MERMAID_LIBRARY_FILENAME),
     )

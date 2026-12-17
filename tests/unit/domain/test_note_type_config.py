@@ -185,8 +185,8 @@ def test_default_note_type_templates_explicitly_load_mermaid_renderer(
 
     assert configs
     assert all(
-        '<script src="_ankiops_mermaid_renderer.js"></script>' in template.front
-        and '<script src="_ankiops_mermaid_renderer.js"></script>' in template.back
+        '<script src="_ankiops_mermaid_renderer.js"' in template.front
+        and '<script src="_ankiops_mermaid_renderer.js"' in template.back
         for config in configs
         for template in config.templates
     )
