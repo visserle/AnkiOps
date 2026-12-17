@@ -2,7 +2,10 @@
 <div id="cloze_rendered" style="display:none;">{{cloze:Text}}</div>
 <div id="hidden_raw" style="display:none;">{{edit:Text}}</div>
 <div id="content_display"></div>
-<div id="cloze_toggle" class="more cloze-toggle" data-state="hidden">Show All</div>
+<div class="cloze-toggle-container">
+    <button id="cloze_toggle" class="cloze-toggle" type="button"
+        data-state="hidden" onclick="window.ankiOpsToggleHideAllV13(this)">Show All</button>
+</div>
 
 <script>
     (function () {
@@ -155,14 +158,11 @@
 
         document.getElementById("content_display").innerHTML = result;
 
-        var toggle = document.getElementById("cloze_toggle");
-        if (!toggle) {
-            return;
-        }
-
-        toggle.addEventListener("click", function () {
-            var show = this.getAttribute("data-state") !== "shown";
-            var els = document.querySelectorAll(".inactive-cloze");
+        window.ankiOpsToggleHideAllV13 = function (toggle) {
+            var show = toggle.getAttribute("data-state") !== "shown";
+            var els = document.querySelectorAll(
+                "#content_display .inactive-cloze[data-cloze-id]"
+            );
 
             for (var elIdx = 0; elIdx < els.length; elIdx++) {
                 var el = els[elIdx];
@@ -176,12 +176,12 @@
                 }
             }
 
-            this.setAttribute("data-state", show ? "shown" : "hidden");
-            this.textContent = show ? "Hide All" : "Show All";
+            toggle.setAttribute("data-state", show ? "shown" : "hidden");
+            toggle.textContent = show ? "Hide All" : "Show All";
             if (typeof window.ankiOpsMermaidToggleHideAllV13 === "function") {
                 window.ankiOpsMermaidToggleHideAllV13(show);
             }
-        });
+        };
     })();
 </script>
 

@@ -1,11 +1,40 @@
 /* Cloze Hide All note type */
+.cloze-toggle-container {
+    margin: 16px 0;
+    text-align: center;
+}
+
 #cloze_toggle {
-    position: fixed;
-    right: 12px;
-    bottom: 12px;
-    z-index: 999;
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-block;
     min-width: 7.5em;
+    min-height: 44px;
     box-sizing: border-box;
+    margin: 0;
+    padding: 8px 18px;
+    border: 1px solid #000000;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #000000;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.2;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#cloze_toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.nightMode #cloze_toggle,
+.night-mode #cloze_toggle,
+.mobile .night_mode #cloze_toggle {
+    border-color: #666666;
+    background-color: #333333;
+    color: #ffffff;
 }
 
 .inactive-cloze {
@@ -17,22 +46,4 @@
 
 .inactive-cloze.revealed {
     font-style: normal;
-}
-
-/* Cloze toggle button (Show All / Hide All) */
-.cloze-toggle {
-    padding: 4px 20px;
-    font-size: 14px;
-}
-
-.night-mode .cloze-toggle {
-    color: white;
-    background-color: #333;
-    border-color: #666;
-}
-
-.mobile .night_mode .cloze-toggle {
-    color: white;
-    background-color: #333;
-    border-color: #666;
 }

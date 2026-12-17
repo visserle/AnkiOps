@@ -40,6 +40,12 @@ def test_markdown_to_html_uses_anki_block_model(
     assert md_to_html.convert(markdown) == expected_html
 
 
+def test_unspaced_blockquote_marker_is_canonicalized(
+    md_to_html: Any, html_to_md: Any
+) -> None:
+    assert html_to_md.convert(md_to_html.convert(">Text")) == "> Text"
+
+
 def test_media_references_use_local_anki_filenames_and_roundtrip_widths(
     md_to_html: Any, html_to_md: Any
 ) -> None:

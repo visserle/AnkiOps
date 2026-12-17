@@ -35,7 +35,10 @@ def test_templates_keep_one_rendered_cloze_probe_and_one_raw_source(
 def test_back_template_keeps_show_all_toggle(template_dir: Any) -> None:
     template = (template_dir / "Back.template.anki").read_text(encoding="utf-8")
 
-    assert 'id="cloze_toggle"' in template
+    assert '<button id="cloze_toggle"' in template
+    assert 'type="button"' in template
+    assert 'onclick="window.ankiOpsToggleHideAllV13(this)"' in template
+    assert "window.ankiOpsToggleHideAllV13 = function (toggle)" in template
     assert "Show All" in template
     assert "Hide All" in template
     assert "ankiOpsMermaidToggleHideAllV13(show)" in template
@@ -57,6 +60,11 @@ def test_hidden_clozes_use_italic_placeholders(template_dir: Any) -> None:
     assert "font-style: italic;" in styling
     assert ".inactive-cloze.revealed" in styling
     assert "font-style: normal;" in styling
+    assert ".cloze-toggle-container" in styling
+    assert "text-align: center;" in styling
+    assert "position: fixed" not in styling
+    assert "min-height: 44px;" in styling
+    assert "touch-action: manipulation;" in styling
 
 
 @pytest.mark.parametrize(
