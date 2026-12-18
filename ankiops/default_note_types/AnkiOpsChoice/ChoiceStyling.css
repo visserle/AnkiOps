@@ -1,10 +1,16 @@
 /* Choice card styles */
+.card {
+    padding: 18px 14px;
+}
+
 #answer-count-hint {
-    margin: 10px auto;
+    margin: 12px auto 14px;
     max-width: 600px;
     text-align: center;
     color: #666;
+    font-size: 15px;
     font-style: italic;
+    line-height: 1.35;
 }
 
 #choices {
@@ -13,20 +19,31 @@
 }
 
 .choice-item {
-    text-align: left;
+    box-sizing: border-box;
     display: block;
-    padding: 7px 16px;
-    margin: 8px 0;
-    border-left: 3px solid transparent;
-    background-color: #fafafa;
+    padding: 12px 14px;
+    margin: 10px 0;
+    border: 1px solid #e3e5e8;
+    border-left-width: 4px;
+    border-radius: 8px;
+    background-color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     color: #202124;
-    line-height: 1.6;
+    line-height: 1.45;
+    text-align: left;
 }
 
 .night-mode .choice-item,
 .mobile .night_mode .choice-item {
-    background-color: #2a2a2a;
+    border-color: #3a3a3a;
+    background-color: #242424;
+    box-shadow: none;
     color: #f4f4f4;
+}
+
+.night-mode #answer-count-hint,
+.mobile .night_mode #answer-count-hint {
+    color: #c8c8c8;
 }
 
 .choice-correct {
@@ -39,59 +56,14 @@
 .mobile .night_mode .choice-correct {
     border-left-color: lightblue;
     color: lightblue;
-    font-weight: bold;
 }
 
 .choice-incorrect {
     opacity: 0.5;
 }
 
-.night-mode .choice-incorrect,
-.mobile .night_mode .choice-incorrect {
-    opacity: 0.5;
-}
-
-.mobile .card {
-    padding: 18px 14px;
-}
-
+/* Keep choice lists full-width on mobile while limiting line length on desktop. */
 .mobile #answer-count-hint,
 .mobile #choices {
     max-width: 100%;
-}
-
-.mobile #answer-count-hint {
-    margin: 12px auto 14px;
-    font-size: 15px;
-    line-height: 1.35;
-}
-
-.mobile .choice-item {
-    box-sizing: border-box;
-    padding: 12px 14px;
-    margin: 10px 0;
-    border: 1px solid #e3e5e8;
-    border-left-width: 4px;
-    border-radius: 8px;
-    background-color: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-    line-height: 1.45;
-}
-
-.mobile .night_mode #answer-count-hint {
-    color: #c8c8c8;
-}
-
-.mobile .night_mode .choice-item {
-    border-color: #3a3a3a;
-    background-color: #242424;
-    box-shadow: none;
-}
-
-.mobile .choice-correct {
-    border-left-color: blue;
-}
-
-.mobile .night_mode .choice-correct {
-    border-left-color: lightblue;
 }
