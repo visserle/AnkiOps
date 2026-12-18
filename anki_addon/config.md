@@ -10,5 +10,26 @@ Adds file sync buttons (**af** and **fa**) to Anki's top toolbar that shell out 
 
 ## Options
 
-- **`collection_dir`** — absolute path to your AnkiOps collection directory (the folder containing `.ankiops.db`). Required.
+- **`collection_dir`** — required. Use one absolute path for a single profile, or a list of absolute paths for multiple profiles. Each path must point to an AnkiOps collection directory containing `.ankiops.db`. For a list, the add-on checks paths in order and uses the first directory whose stored profile name matches Anki's active profile. The CLI also checks the profile before syncing. Directory names themselves do not need to match profile names.
 - **`ankiops_path`** — absolute path to the `ankiops` binary. Optional; leave empty to auto-discover from `PATH` and common pipx locations (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`).
+
+Examples:
+
+```json
+{
+  "collection_dir": "/path/to/AnkiOps/Personal",
+  "ankiops_path": ""
+}
+```
+
+```json
+{
+  "collection_dir": [
+    "/path/to/AnkiOps/Personal",
+    "/path/to/AnkiOps/Work"
+  ],
+  "ankiops_path": ""
+}
+```
+
+Each collection is linked to the profile that was active when it was initialized. If you rename an Anki profile, run `ankiops init` from the corresponding collection directory while the renamed profile is open to update that link.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import subprocess
 from importlib import import_module
 from pathlib import Path
@@ -29,6 +30,34 @@ _COMPACT_GROUP_STYLE = (
 _SEPARATOR_STYLE = (
     "margin-left:2px;margin-right:2px;color:currentColor;font-weight:400;"
 )
+_ANKIOPS_DB_FILENAME = ".ankiops.db"
+
+
+def _linked_profile_name(collection_dir: Path) -> str | None:
+    """Read the profile linked to an AnkiOps collection, without modifying it."""
+    db_path = collection_dir / _ANKIOPS_DB_FILENAME
+    if not db_path.is_file():
+        return None
+
+    connection: sqlite3.Connection | None = None
+    try:
+        connection = sqlite3.connect(
+            f"{db_path.resolve().as_uri()}?mode=ro",
+            uri=True,
+            timeout=1,
+        )
+        row = connection.execute(
+            "SELECT profile_name FROM app_state WHERE id = 1"
+        ).fetchone()
+    except (OSError, sqlite3.Error):
+        return None
+    finally:
+        if connection is not None:
+            connection.close()
+
+    if row is None or not isinstance(row[0], str) or not row[0]:
+        return None
+    return row[0]
 
 
 class AnkiOpsCommandRunner:
@@ -46,11 +75,15 @@ class AnkiOpsCommandRunner:
             )
             return
 
-        cwd = self._collection_dir()
+        try:
+            cwd = self._collection_dir()
+        except ValueError as error:
+            showCritical(str(error))
+            return
         if cwd is None:
             showCritical(
-                "Set `collection_dir` in Tools → Add-ons → AnkiOps "
-                "→ Config to point to your AnkiOps collection."
+                "Set `collection_dir` in Tools → Add-ons → AnkiOps → Config "
+                "to one collection path, or a list of paths for multiple profiles."
             )
             return
 
@@ -109,11 +142,62 @@ class AnkiOpsCommandRunner:
         return None
 
     def _collection_dir(self) -> Path | None:
-        configured = (self._config().get("collection_dir") or "").strip()
-        if not configured:
+        configured = self._config().get("collection_dir", "")
+        if isinstance(configured, str):
+            configured = configured.strip()
+            if not configured:
+                return None
+            path = Path(configured).expanduser()
+            return path if path.is_dir() else None
+        if not isinstance(configured, list):
+            raise ValueError(
+                "`collection_dir` must be a path string or a list of path strings."
+            )
+
+        paths: list[Path] = []
+        seen: set[Path] = set()
+        for value in configured:
+            if not isinstance(value, str):
+                raise ValueError(
+                    "Every entry in `collection_dir` must be a path string."
+                )
+            value = value.strip()
+            if not value:
+                continue
+            path = Path(value).expanduser()
+            if not path.is_absolute():
+                raise ValueError(
+                    f"Every `collection_dir` path must be absolute: {value}"
+                )
+            path = path.resolve()
+            if path not in seen:
+                paths.append(path)
+                seen.add(path)
+
+        if not paths:
             return None
-        path = Path(configured).expanduser()
-        return path if path.is_dir() else None
+
+        profile_name = self._active_profile_name()
+        if not profile_name:
+            raise ValueError("Could not determine Anki's active profile name.")
+
+        for path in paths:
+            if path.is_dir() and _linked_profile_name(path) == profile_name:
+                return path
+
+        raise ValueError(
+            f"No configured AnkiOps collection is linked to Anki profile "
+            f"'{profile_name}'. Check the `collection_dir` setting, or run "
+            "`ankiops init` from the intended collection directory while this "
+            "profile is open to relink it."
+        )
+
+    def _active_profile_name(self) -> str:
+        profile_manager = getattr(self._mw, "pm", None)
+        name = getattr(profile_manager, "name", "")
+        if callable(name):
+            name = name()
+        return str(name or "").strip()
 
     def _show_output(self, title: str, body: str) -> None:
         dialog = QDialog(self._mw)

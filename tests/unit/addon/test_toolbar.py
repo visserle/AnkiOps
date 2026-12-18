@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import importlib.util
+import sqlite3
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
+
+import pytest
 
 
 def _load_toolbar_module(monkeypatch: Any) -> Any:
@@ -114,6 +117,118 @@ class _FakeRunner:
 
     def run(self: Any, command: str) -> None:
         self.commands.append(command)
+
+
+def _write_collection_profile(collection_dir: Path, profile_name: str) -> None:
+    collection_dir.mkdir(parents=True)
+    connection = sqlite3.connect(collection_dir / ".ankiops.db")
+    try:
+        connection.execute(
+            "CREATE TABLE app_state (id INTEGER PRIMARY KEY, profile_name TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO app_state (id, profile_name) VALUES (1, ?)",
+            (profile_name,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _command_runner(
+    toolbar_module: Any,
+    *,
+    config: dict[str, Any],
+    profile_name: str,
+) -> Any:
+    mw = SimpleNamespace(
+        addonManager=SimpleNamespace(getConfig=lambda _module_name: config),
+        pm=SimpleNamespace(name=profile_name),
+    )
+    return toolbar_module.AnkiOpsCommandRunner(
+        mw=mw,
+        addon_module_name="anki_addon",
+    )
+
+
+def test_collection_dir_accepts_single_path_string(
+    monkeypatch: Any,
+    tmp_path: Any,
+) -> None:
+    toolbar_module = _load_toolbar_module(monkeypatch)
+    collection_dir = tmp_path / "my collection"
+    _write_collection_profile(collection_dir, "Default")
+    runner = _command_runner(
+        toolbar_module,
+        config={"collection_dir": str(collection_dir)},
+        profile_name="Default",
+    )
+
+    assert runner._collection_dir() == collection_dir.resolve()
+
+
+def test_collection_dir_selects_matching_profile_from_path_list(
+    monkeypatch: Any,
+    tmp_path: Any,
+) -> None:
+    toolbar_module = _load_toolbar_module(monkeypatch)
+    default_dir = tmp_path / "default-root"
+    work_dir = tmp_path / "work-root"
+    _write_collection_profile(default_dir, "Default")
+    _write_collection_profile(work_dir, "Work")
+    runner = _command_runner(
+        toolbar_module,
+        config={"collection_dir": [str(default_dir), str(work_dir)]},
+        profile_name="Work",
+    )
+
+    assert runner._collection_dir() == work_dir.resolve()
+
+
+def test_collection_dir_rejects_no_profile_match(
+    monkeypatch: Any,
+    tmp_path: Any,
+) -> None:
+    toolbar_module = _load_toolbar_module(monkeypatch)
+    collection_dir = tmp_path / "collection"
+    _write_collection_profile(collection_dir, "Default")
+    runner = _command_runner(
+        toolbar_module,
+        config={"collection_dir": [str(collection_dir)]},
+        profile_name="Work",
+    )
+
+    with pytest.raises(ValueError, match="No configured AnkiOps collection"):
+        runner._collection_dir()
+
+
+def test_collection_dir_uses_first_matching_profile_in_list(
+    monkeypatch: Any,
+    tmp_path: Any,
+) -> None:
+    toolbar_module = _load_toolbar_module(monkeypatch)
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    _write_collection_profile(first_dir, "Work")
+    _write_collection_profile(second_dir, "Work")
+    runner = _command_runner(
+        toolbar_module,
+        config={"collection_dir": [str(first_dir), str(second_dir)]},
+        profile_name="Work",
+    )
+
+    assert runner._collection_dir() == first_dir.resolve()
+
+
+def test_collection_dir_returns_none_when_unconfigured(monkeypatch: Any) -> None:
+    toolbar_module = _load_toolbar_module(monkeypatch)
+    runner = _command_runner(
+        toolbar_module,
+        config={"collection_dir": ""},
+        profile_name="Default",
+    )
+
+    assert runner._collection_dir() is None
 
 
 def test_add_toolbar_links_groups_af_and_fa_with_readable_spacing(
