@@ -28,7 +28,7 @@ def test_get_collection_root_is_current_directory(
 
 
 def test_require_collection_root_exits_when_profile_is_unset(
-    tmp_path: Any, monkeypatch: Any
+    tmp_path: Any, monkeypatch: Any, caplog: Any
 ) -> None:
     monkeypatch.setattr("ankiops.collection.get_collection_root", lambda: tmp_path)
 
@@ -38,6 +38,8 @@ def test_require_collection_root_exits_when_profile_is_unset(
 
     with pytest.raises(SystemExit):
         require_collection_root("Default")
+    assert "has no linked Anki profile" in caplog.text
+    assert "while the intended profile ('Default') is open" in caplog.text
 
 
 def test_require_collection_root_exits_on_profile_mismatch(
@@ -56,7 +58,9 @@ def test_require_collection_root_exits_on_profile_mismatch(
     with pytest.raises(SystemExit):
         require_collection_root("Default")
     assert "Nothing was changed" in caplog.text
-    assert "retry: ankiops fa" in caplog.text
+    assert "Use a collection linked to the active profile" in caplog.text
+    assert "run 'ankiops init' here with 'Default' open" in caplog.text
+    assert "Retry: ankiops fa" in caplog.text
     assert ".venv/bin/ankiops" not in caplog.text
 
 

@@ -70,5 +70,6 @@ creation retain one reusable submission, so retrying does not duplicate either.
 An unexpected database schema or corrupt database is moved to
 `.ankiops.db.corrupt`, then AnkiOps creates the current schema and retries once.
 The recovery is logged before mutation and tells the user to run `ankiops init`
-to relink the Anki profile. If creating the replacement also fails, that second
-failure is propagated.
+from the collection directory while the intended Anki profile is open, so the
+collection is linked to that profile again. If creating the replacement also
+fails, that second failure is propagated.

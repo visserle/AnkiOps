@@ -48,7 +48,7 @@ Error: --no-subdecks requires --deck
 ```
 
 ```text
-Error: Collection has no linked Anki profile. Run ankiops init.
+Error: Collection has no linked Anki profile. Run ankiops init in this directory while the intended profile is open.
 ```
 
 Invalid arguments exit with code 2. Missing state and environment failures exit
@@ -434,8 +434,9 @@ workspace, media, and configuration setup details.
   Anki           unchanged
 
   Next
-  If you use the AnkiOps add-on, set ankiops_dir to
-    ~/Anki/
+  If you use the AnkiOps add-on, add this directory to collection_dir
+  in Tools → Add-ons → AnkiOps → Config. For multiple profiles, use an
+  ordered list of collection directories.
 ```
 
 `init --tutorial` adds one summary row:
@@ -769,7 +770,8 @@ content:
   Anki             unchanged
 
   Next
-  Open Default in Anki
+  Use a collection linked to Work, or relink this collection while Work is open
+    ankiops init
 
   Then retry Files → Anki
     ankiops fa
@@ -777,7 +779,8 @@ content:
 
 Use `stopped` because the profile check protects both sides from changes. Keep
 the collection path clickable and preserve the original command in the retry
-step.
+step. Explain how to use or relink a collection for the active profile instead
+of only telling users to switch profiles.
 
 ## Implementation boundary
 

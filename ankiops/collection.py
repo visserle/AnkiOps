@@ -105,17 +105,20 @@ def require_collection_root(active_profile: str | None = None) -> Path:
         expected_profile = sync_state.get_profile_name()
         if expected_profile is None:
             logger.error(
-                f"Collection in {collection_root} has no linked profile. "
-                "Run 'ankiops init' to re-link."
+                f"Collection in {collection_root} has no linked Anki profile. "
+                f"Run 'ankiops init' in this directory while the intended "
+                f"profile ('{active_profile}') is open."
             )
             raise SystemExit(1)
 
         if expected_profile != active_profile:
             logger.error(
                 f"Profile mismatch: collection in {collection_root} is linked to "
-                f"'{expected_profile}', but Anki has '{active_profile}' "
-                "open. Nothing was changed. Switch Anki to the linked profile, "
-                f"then retry: {shlex.join(['ankiops', *sys.argv[1:]])}"
+                f"'{expected_profile}', but Anki has '{active_profile}' open. "
+                "Nothing was changed. Use a collection linked to the active "
+                f"profile, or run 'ankiops init' here with '{active_profile}' "
+                f"open to relink this collection. Retry: "
+                f"{shlex.join(['ankiops', *sys.argv[1:]])}"
             )
             raise SystemExit(1)
     finally:
