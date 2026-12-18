@@ -153,9 +153,15 @@ class AnkiOpsCommandRunner:
             raise ValueError(
                 "`collection_dir` must be a path string or a list of path strings."
             )
+        if not configured:
+            return None
 
-        paths: list[Path] = []
+        profile_name = self._active_profile_name()
+        if not profile_name:
+            raise ValueError("Could not determine Anki's active profile name.")
+
         seen: set[Path] = set()
+        had_path = False
         for value in configured:
             if not isinstance(value, str):
                 raise ValueError(
@@ -164,26 +170,21 @@ class AnkiOpsCommandRunner:
             value = value.strip()
             if not value:
                 continue
+            had_path = True
             path = Path(value).expanduser()
             if not path.is_absolute():
                 raise ValueError(
                     f"Every `collection_dir` path must be absolute: {value}"
                 )
             path = path.resolve()
-            if path not in seen:
-                paths.append(path)
-                seen.add(path)
-
-        if not paths:
-            return None
-
-        profile_name = self._active_profile_name()
-        if not profile_name:
-            raise ValueError("Could not determine Anki's active profile name.")
-
-        for path in paths:
+            if path in seen:
+                continue
+            seen.add(path)
             if path.is_dir() and _linked_profile_name(path) == profile_name:
                 return path
+
+        if not had_path:
+            return None
 
         raise ValueError(
             f"No configured AnkiOps collection is linked to Anki profile "

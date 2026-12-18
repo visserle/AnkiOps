@@ -213,7 +213,13 @@ def test_collection_dir_uses_first_matching_profile_in_list(
     _write_collection_profile(second_dir, "Work")
     runner = _command_runner(
         toolbar_module,
-        config={"collection_dir": [str(first_dir), str(second_dir)]},
+        config={
+            "collection_dir": [
+                str(first_dir),
+                str(second_dir),
+                "relative path not reached after a match",
+            ]
+        },
         profile_name="Work",
     )
 
