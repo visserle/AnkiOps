@@ -4,14 +4,14 @@ Adds file sync buttons (**af** and **fa**) to Anki's top toolbar that shell out 
 
 ## Setup
 
-1. Install the CLI: `pipx install ankiops`
+1. Install the CLI with [uv](https://docs.astral.sh/uv/getting-started/installation/): `uv tool install ankiops`. If it is already installed, skip this step.
 2. Initialize a collection somewhere: `cd /path/to/collection && ankiops init`
 3. Set the options below.
 
 ## Options
 
 - **`collection_dir`** — required. Use one absolute path for a single profile, or a list of absolute paths for multiple profiles. Each path must point to an AnkiOps collection directory containing `.ankiops.db`. For a list, the add-on checks paths in order and uses the first directory whose stored profile name matches Anki's active profile. The CLI also checks the profile before syncing. Directory names themselves do not need to match profile names.
-- **`ankiops_path`** — absolute path to the `ankiops` binary. Optional; leave empty to auto-discover from `PATH` and common pipx locations (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`).
+- **`ankiops_path`** — absolute path to the `ankiops` binary. Optional; leave empty to auto-discover from `PATH` and common install locations (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), including the default uv and pipx locations. If Anki cannot find the CLI, set this to the binary's full path.
 
 Examples:
 
