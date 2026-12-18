@@ -322,8 +322,8 @@ def _run_fa_with_state(anki: Anki, state: SyncState, collection_root: Path) -> N
             logger.warning(f"  - {group.deck_name} ({group.note_count} notes)")
         logger.warning(
             "These notes were kept and not deleted because they do not have "
-            "an AnkiOps Key. Add note_key comments in markdown and run "
-            "'ankiops fa' to bring them under sync management."
+            "an AnkiOps Key. Run 'ankiops fa' to assign an AnkiOps key and "
+            "bring them under sync management."
         )
 
     if untracked:
