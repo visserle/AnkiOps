@@ -49,8 +49,6 @@ The three notes represent a question-answer note, a cloze deletion note, and a m
 
 You can use any Markdown syntax (except the horizontal rule) in the note content, including italics, bold text, lists, tables, images, math equations, syntax-highlighted code blocks, and Mermaid diagrams. AnkiOps automatically converts Markdown to HTML for Anki, and back to Markdown when syncing from Anki.
 
-Native Anki cloze deletions also work inside Mermaid diagrams in both the `AnkiOpsCloze` and `AnkiOpsClozeHideAll` note types. In Cloze Hide All cards, other diagram clozes stay hidden until you choose **Show All**.
-
 After the first import into Anki (`ankiops files-to-anki`), AnkiOps adds metadata comments for each note:
 
 ```markdown
@@ -135,6 +133,8 @@ If you want AnkiOps to manage your own note types, create a folder in `note_type
 | `AnkiOpsImageOcclusion` | `IO_*:` labels for image occlusion fields |
 
 Generic, non-identifying labels such as `E:` for Extra can be added to any note type. To see the assigned labels in your collection, run `ankiops note-types`, or look up the note type definitions in `note_types/` manually. All notes managed by AnkiOps have an additional field called `AnkiOps Key` that stores the `note_key` in Anki.
+
+Native Anki cloze deletions also work inside Mermaid diagrams in both the `AnkiOpsCloze` and `AnkiOpsClozeHideAll` note types. 
 
 ### 4 Synchronization
 
