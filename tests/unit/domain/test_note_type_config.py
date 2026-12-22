@@ -192,6 +192,19 @@ def test_default_note_type_templates_explicitly_load_mermaid_renderer(
     )
 
 
+def test_ejected_default_note_types_omit_mermaid_runtime_assets(
+    default_note_types_dir: Path,
+) -> None:
+    for asset_name in (
+        "mermaid_cloze.js",
+        "mermaid_renderer.js",
+        "mermaid.min.js",
+        "mermaid.LICENSE",
+        "mermaid.THIRD_PARTY_NOTICES",
+    ):
+        assert not (default_note_types_dir / asset_name).exists()
+
+
 def test_note_type_load_missing_dir_fails(tmp_path: Any) -> None:
     fs = DeckFileHarness()
     with pytest.raises(ValueError, match="directory not found"):

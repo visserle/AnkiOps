@@ -483,7 +483,9 @@ def _sync_mermaid_assets(anki: "Anki") -> None:
         ("mermaid.min.js", MERMAID_LIBRARY_FILENAME),
     )
     for package_name, media_name in assets:
-        asset = resources.files("ankiops.default_note_types").joinpath(package_name)
+        asset = resources.files("ankiops").joinpath(
+            "assets", "mermaid", package_name
+        )
         with resources.as_file(asset) as local_path:
             target = media_dir / media_name
             if target.is_file() and _file_digest(target) == _file_digest(local_path):
@@ -503,9 +505,6 @@ def eject_default_note_types(dst_dir: Path) -> None:
                 "__init__.py",
                 "__pycache__",
                 "*.pyc",
-                "mermaid.min.js",
-                "mermaid.LICENSE",
-                "mermaid.THIRD_PARTY_NOTICES",
             ),
         )
     logger.debug("Ejected built-in note types to %s", dst_dir)

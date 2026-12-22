@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).parents[3]
 NOTE_TYPE_DIR = ROOT / "ankiops/default_note_types/AnkiOpsCloze"
-CLOZE_HELPER = ROOT / "ankiops/default_note_types/mermaid_cloze.js"
+CLOZE_HELPER = ROOT / "ankiops/assets/mermaid/mermaid_cloze.js"
 
 
 def _run_renderer_helpers(payload: dict[str, Any]) -> Any:

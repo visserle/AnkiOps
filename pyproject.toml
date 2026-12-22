@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ankiops"
-version = "0.7.2"
+version = "0.7.3"
 description = "Anki ↔ Markdown, with bidirectional sync, custom note types, Git and LLM integration"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -63,9 +63,9 @@ ankiops = [
     "default_note_types/**/*.anki",
     "default_note_types/**/*.css",
     "default_note_types/**/*.yaml",
-    "default_note_types/*.js",
-    "default_note_types/*.LICENSE",
-    "default_note_types/mermaid.THIRD_PARTY_NOTICES",
+    "assets/mermaid/*.js",
+    "assets/mermaid/*.LICENSE",
+    "assets/mermaid/*.THIRD_PARTY_NOTICES",
     "collab/resources/.gitignore",
     "collab/resources/README.md",
     "llm/resources/*.yaml",
