@@ -169,13 +169,16 @@ def test_hide_all_collapses_answers_until_show_all() -> None:
         {"cases": [{"source": source, "active": ["1"], "hideInactive": True}]}
     )[0]
 
-    assert result["front"] == 'flowchart LR\nA["[...] / [...]"]'
+    assert result["front"] == 'flowchart LR\nA["[active hint] / [...]"]'
     assert "active" not in result["frontSource"]
     assert "hidden" not in result["frontSource"]
+    assert "hidden hint" not in result["front"]
     assert result["back"] == 'flowchart LR\nA["active / [...]"]'
+    assert "active hint" not in result["back"]
+    assert "hidden hint" not in result["back"]
     assert result["backShown"] == 'flowchart LR\nA["active / hidden"]'
     assert result["frontClozes"] == [
-        {"display": "[...]", "placeholder": True, "className": "cloze"},
+        {"display": "[active hint]", "placeholder": True, "className": "cloze"},
         {"display": "[...]", "placeholder": True, "className": "inactive-cloze"},
     ]
     assert result["backClozes"] == [

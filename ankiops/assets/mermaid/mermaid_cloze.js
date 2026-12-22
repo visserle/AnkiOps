@@ -103,7 +103,7 @@
 
             if (collapse) {
                 var placeholder =
-                    !options.hideInactive && options.isFront && active && node.hint
+                    options.isFront && active && node.hint
                         ? "[" + node.hint + "]"
                         : "[...]";
                 var id = clozes.length + 1;

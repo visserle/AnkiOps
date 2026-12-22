@@ -50,7 +50,8 @@ def test_hidden_clozes_use_italic_placeholders(template_dir: Any) -> None:
     styling = (template_dir / "ClozeHideAllStyling.css").read_text(encoding="utf-8")
 
     assert "class='cloze' data-ordinal='" in front
-    assert 'data-ordinal=\'" + idx + "\'>[...]</span>"' in front
+    assert 'var display = parsed.hint ? "[" + parsed.hint + "]" : "[...]";' in front
+    assert 'data-ordinal=\'" + idx + "\'>" + display + "</span>";' in front
     assert "class='inactive-cloze' aria-label='hidden cloze'>[...]</span>" in front
     assert "class='inactive-cloze' data-cloze-id='" in back
     assert ">[...]</span>" in back
