@@ -6,6 +6,10 @@
 	background-color: #d3d3d3;
 }
 
+.mobile .card {
+	font-size: 18px;
+}
+
 .night-mode .card {
 	color: white;
 }
@@ -205,7 +209,7 @@ pre {
 
 pre code {
 	font-family: menlo, consolas, monospace;
-	font-size: 20px;
+	font-size: inherit;
 	color: #24292e;
 	background-color: transparent;
 	padding: 0;
