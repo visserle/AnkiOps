@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +34,84 @@ def test_templates_keep_one_rendered_cloze_probe_and_one_raw_source(
     assert 'id="cloze_rendered"' in template
     assert 'id="hidden_raw"' in template
     assert 'id="content_display"' in template
+
+
+def _render_inline_template(
+    template_dir: Path,
+    filename: str,
+    raw: str,
+    rendered_ordinals: list[str],
+) -> str:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is needed to execute the inline template renderer")
+
+    template = (template_dir / filename).read_text(encoding="utf-8")
+    script = re.search(r"<script>\s*(.*?)\s*</script>", template, re.DOTALL)
+    assert script is not None
+    runner = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const activeElements = input.ordinals.map(ordinal => ({
+  classList: { contains: () => false },
+  getAttribute: name => name === 'data-ordinal' ? ordinal : null
+}));
+const fields = {
+  hidden_raw: { innerHTML: input.raw },
+  cloze_rendered: { innerHTML: '' },
+  content_display: {},
+  cloze_toggle: { addEventListener: function () {} }
+};
+global.document = {
+  body: { className: '' },
+  getElementById: id => fields[id] || null,
+  createElement: () => ({
+    set innerHTML(value) {},
+    querySelectorAll: selector => activeElements
+  })
+};
+global.window = global;
+new Function(input.script)();
+console.log(JSON.stringify(fields.content_display.innerHTML));
+"""
+    result = subprocess.run(
+        [node, "-e", runner],
+        input=json.dumps(
+            {
+                "script": script.group(1),
+                "raw": raw,
+                "ordinals": rendered_ordinals,
+            }
+        ),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def test_templates_render_shared_ordinal_clozes_on_each_matching_card(
+    template_dir: Any,
+) -> None:
+    raw = "{{c1,2::shared::common}} / {{c1::first}} / {{c2::second}}"
+    rendered_ordinals = ["1,2", "2"]
+
+    front = _render_inline_template(
+        template_dir, "Front.template.anki", raw, rendered_ordinals
+    )
+    back = _render_inline_template(
+        template_dir, "Back.template.anki", raw, rendered_ordinals
+    )
+
+    assert front == (
+        "<span class='cloze' data-ordinal='1,2'>[common]</span> / "
+        "<span class='inactive-cloze' aria-label='hidden cloze'>[...]</span> / "
+        "<span class='cloze' data-ordinal='2'>[...]</span>"
+    )
+    assert back == (
+        "<span class='cloze' data-ordinal='1,2'>shared</span> / "
+        "<span class='inactive-cloze' data-cloze-id='inactive-1'>[...]</span> / "
+        "<span class='cloze' data-ordinal='2'>second</span>"
+    )
 
 
 def test_back_template_keeps_show_all_toggle(template_dir: Any) -> None:
@@ -108,6 +190,8 @@ def test_templates_use_anki_ordinal_only_for_active_known_clozes(
     assert 'querySelectorAll(".cloze[data-ordinal]")' in template
     assert '!hasClass(el, "cloze-inactive")' in template
     assert "indices.indexOf(ordinal) !== -1" in template
+    assert "matching.length === 1" in template
+    assert 'idx.split(",").indexOf(activeIdx) !== -1' in template
 
 
 @pytest.mark.parametrize(

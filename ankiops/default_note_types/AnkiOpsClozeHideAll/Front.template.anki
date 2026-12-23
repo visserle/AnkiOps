@@ -7,19 +7,20 @@
     (function () {
         var raw = document.getElementById("hidden_raw").innerHTML;
         var rendered = document.getElementById("cloze_rendered").innerHTML;
-        var clozePattern = /\{\{c(\d+)::([\s\S]*?)\}\}/g;
+        var clozePattern = /\{\{c(\d+(?:,\d+)*)::([\s\S]*?)\}\}/g;
 
         function uniqueIndices(text) {
             var seen = {};
             var indices = [];
             var match;
-            var idxRegex = /\{\{c(\d+)::/g;
+            var idxRegex = /\{\{c(\d+(?:,\d+)*)::/g;
             while ((match = idxRegex.exec(text)) !== null) {
-                var idx = match[1];
-                if (!seen[idx]) {
-                    seen[idx] = true;
-                    indices.push(idx);
-                }
+                match[1].split(",").forEach(function (idx) {
+                    if (!seen[idx]) {
+                        seen[idx] = true;
+                        indices.push(idx);
+                    }
+                });
             }
             return indices;
         }
@@ -46,9 +47,13 @@
             var els = root.querySelectorAll(".cloze[data-ordinal]");
             for (var elIdx = 0; elIdx < els.length; elIdx++) {
                 var el = els[elIdx];
-                var ordinal = el.getAttribute("data-ordinal");
-                if (!hasClass(el, "cloze-inactive") && indices.indexOf(ordinal) !== -1) {
-                    return ordinal;
+                var ordinals = String(el.getAttribute("data-ordinal") || "").split(",");
+                var matching = ordinals.filter(function (ordinal) {
+                    return indices.indexOf(ordinal) !== -1;
+                });
+                // A shared cloze alone cannot identify which of its cards is active.
+                if (!hasClass(el, "cloze-inactive") && matching.length === 1) {
+                    return matching[0];
                 }
             }
             return "";
@@ -94,7 +99,7 @@
         function simulateFront(text, activeIdx) {
             return text.replace(clozePattern, function (match, idx, inner) {
                 var parsed = parseInner(inner);
-                if (idx === activeIdx) {
+                if (idx.split(",").indexOf(activeIdx) !== -1) {
                     var display = parsed.hint ? "[" + parsed.hint + "]" : "[...]";
                     return "<span class='cloze' data-ordinal='" + idx + "'>" + display + "</span>";
                 }
@@ -138,7 +143,7 @@
         // Render with detected active index
         var result = raw.replace(clozePattern, function (match, idx, inner) {
             var parsed = parseInner(inner);
-            if (idx === activeIdx) {
+            if (idx.split(",").indexOf(activeIdx) !== -1) {
                 var display = parsed.hint ? "[" + parsed.hint + "]" : "[...]";
                 return "<span class='cloze' data-ordinal='" + idx + "'>" + display + "</span>";
             }

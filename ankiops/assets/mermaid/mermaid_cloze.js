@@ -202,45 +202,76 @@
         return !!(element.classList && element.classList.contains(name));
     }
 
-    function addOrdinals(target, value) {
+    function parseOrdinals(value) {
+        var seen = Object.create(null);
+        var ordinals = [];
         String(value || "").split(",").forEach(function (ordinal) {
             ordinal = ordinal.trim();
-            if (/^\d+$/.test(ordinal) && Number(ordinal) > 0) {
-                target[ordinal] = true;
+            if (/^\d+$/.test(ordinal) && Number(ordinal) > 0 && !seen[ordinal]) {
+                seen[ordinal] = true;
+                ordinals.push(ordinal);
             }
         });
+        return ordinals;
+    }
+
+    function inferActiveOrdinals(ordinalLists) {
+        var singleOrdinals = Object.create(null);
+        var commonOrdinals = null;
+
+        ordinalLists.forEach(function (values) {
+            var ordinals = parseOrdinals(values.join(","));
+            if (!ordinals.length) return;
+
+            if (ordinals.length === 1) singleOrdinals[ordinals[0]] = true;
+            commonOrdinals = commonOrdinals === null
+                ? ordinals
+                : commonOrdinals.filter(function (ordinal) {
+                    return ordinals.indexOf(ordinal) !== -1;
+                });
+        });
+
+        var singleMatches = Object.keys(singleOrdinals);
+        if (singleMatches.length) return singleMatches;
+        // A shared cloze's data-ordinal lists all its cards. If that's the only
+        // evidence, any one common ordinal renders that shared cloze correctly.
+        return commonOrdinals && commonOrdinals.length ? [commonOrdinals[0]] : [];
     }
 
     // Prefer Anki's active ordinal; source-order fallbacks cover clients that
     // omit data-ordinal from their rendered cloze spans.
     function activeOrdinals(rawSources, visibleBlocks, rawFieldText, doc) {
-        var active = Object.create(null);
         if (!doc) return [];
 
+        var activeOrdinalLists = [];
         var markedElements = doc.querySelectorAll(".cloze[data-ordinal]");
         Array.prototype.forEach.call(markedElements, function (element) {
             if (!hasClass(element, "cloze-inactive")) {
-                addOrdinals(active, element.getAttribute("data-ordinal"));
+                activeOrdinalLists.push(
+                    parseOrdinals(element.getAttribute("data-ordinal"))
+                );
             }
         });
-        if (Object.keys(active).length) return Object.keys(active);
+        var inferred = inferActiveOrdinals(activeOrdinalLists);
+        if (inferred.length) return inferred;
 
         var renderedClozes = doc.querySelectorAll(".cloze, .cloze-inactive");
         var parsedField = parseClozeSource(rawFieldText);
         if (renderedClozes.length === parsedField.clozes.length) {
+            activeOrdinalLists = [];
             Array.prototype.forEach.call(renderedClozes, function (element, index) {
                 if (
                     hasClass(element, "cloze") &&
                     !hasClass(element, "cloze-inactive")
                 ) {
-                    parsedField.clozes[index].ordinals.forEach(function (ordinal) {
-                        active[ordinal] = true;
-                    });
+                    activeOrdinalLists.push(parsedField.clozes[index].ordinals);
                 }
             });
-            if (Object.keys(active).length) return Object.keys(active);
+            inferred = inferActiveOrdinals(activeOrdinalLists);
+            if (inferred.length) return inferred;
         }
 
+        activeOrdinalLists = [];
         rawSources.forEach(function (source, index) {
             var parsed = parseClozeSource(source);
             var elements = visibleBlocks[index].querySelectorAll(
@@ -252,13 +283,11 @@
                     hasClass(element, "cloze") &&
                     !hasClass(element, "cloze-inactive")
                 ) {
-                    parsed.clozes[clozeIndex].ordinals.forEach(function (ordinal) {
-                        active[ordinal] = true;
-                    });
+                    activeOrdinalLists.push(parsed.clozes[clozeIndex].ordinals);
                 }
             });
         });
-        return Object.keys(active);
+        return inferActiveOrdinals(activeOrdinalLists);
     }
 
     function svgTextElement(element, doc) {

@@ -67,6 +67,61 @@ console.log(JSON.stringify(result));
     return json.loads(result.stdout)
 
 
+def _run_active_ordinal_detection(cases: list[dict[str, Any]]) -> list[list[str]]:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is needed to execute the Mermaid renderer helpers")
+
+    runner = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const api = require(input.helper);
+const result = input.cases.map(item => {
+  const elements = item.marked.map(mark => ({
+    classList: { contains: name => mark.classes.includes(name) },
+    getAttribute: name => name === 'data-ordinal' ? mark.ordinal : null
+  }));
+  global.document = { querySelectorAll: () => elements };
+  return api.activeOrdinals([], [], item.raw);
+});
+console.log(JSON.stringify(result));
+"""
+    result = subprocess.run(
+        [node, "-e", runner],
+        input=json.dumps({"helper": str(CLOZE_HELPER), "cases": cases}),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def test_active_ordinal_detection_disambiguates_shared_ordinals() -> None:
+    detected = _run_active_ordinal_detection(
+        [
+            {
+                "raw": "{{c1,2::shared}} {{c1::first}} {{c2::second}}",
+                "marked": [
+                    {"ordinal": "1,2", "classes": ["cloze"]},
+                    {"ordinal": "2", "classes": ["cloze"]},
+                ],
+            },
+            {
+                "raw": "{{c1,2::shared}}",
+                "marked": [{"ordinal": "1,2", "classes": ["cloze"]}],
+            },
+            {
+                "raw": "{{c1,2::shared}} {{c2,3::shared too}}",
+                "marked": [
+                    {"ordinal": "1,2", "classes": ["cloze"]},
+                    {"ordinal": "2,3", "classes": ["cloze"]},
+                ],
+            },
+        ]
+    )
+
+    assert detected == [["2"], ["1"], ["2"]]
+
+
 def test_cloze_templates_supply_raw_source_and_side_metadata() -> None:
     front = (NOTE_TYPE_DIR / "Front.template.anki").read_text(encoding="utf-8")
     back = (NOTE_TYPE_DIR / "Back.template.anki").read_text(encoding="utf-8")
