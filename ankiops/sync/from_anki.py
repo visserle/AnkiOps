@@ -175,10 +175,11 @@ def _resolve_deck_notes(
             )
             continue
 
-        manage_card_flags = any(observed_card_flags.values()) or (
-            local_match is not None and local_match.card_flags is not None
+        # Export only active flags. An empty flags comment is an import-side
+        # clear instruction; once Anki has no flagged cards, don't perpetuate it.
+        card_flags_for_markdown = (
+            observed_card_flags if any(observed_card_flags.values()) else None
         )
-        card_flags_for_markdown = observed_card_flags if manage_card_flags else None
         observed_anki_hash = note_fingerprint(
             anki_note.note_type,
             anki_note.fields,
@@ -212,14 +213,6 @@ def _resolve_deck_notes(
             domain_note.tags = exclude_leech_tags(domain_note.tags)
 
         local_content_match = local_notes_by_content.get(domain_note.first_field_line())
-        if local_content_match and local_content_match.card_flags is not None:
-            domain_note.card_flags = observed_card_flags
-            observed_anki_hash = note_fingerprint(
-                anki_note.note_type,
-                anki_note.fields,
-                tags=anki_note.tags,
-                card_flags=observed_card_flags,
-            )
 
         if not note_key:
             # Match by content when no mapped/embedded note_key exists.
@@ -232,14 +225,6 @@ def _resolve_deck_notes(
 
         domain_note.note_key = note_key
         local_match = local_notes_by_note_key.get(note_key)
-        if local_match and local_match.card_flags is not None:
-            domain_note.card_flags = observed_card_flags
-            observed_anki_hash = note_fingerprint(
-                anki_note.note_type,
-                anki_note.fields,
-                tags=anki_note.tags,
-                card_flags=observed_card_flags,
-            )
         if (
             local_match
             and local_match.fields == domain_note.fields

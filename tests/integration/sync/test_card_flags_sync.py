@@ -59,6 +59,16 @@ def test_card_flags_only_import_update_clear_and_export_round_trip(world: Any) -
             action == "setCardFlags" for action, _params in world.mock_anki.calls
         )
 
+        # Anki->Markdown consumes the clear instruction once Anki confirms that
+        # no cards are flagged. The missing comment then leaves flags unmanaged.
+        exported_clear = world.sync_export(db)
+        assert_summary(exported_clear.summary, created=0, updated=1, errors=0)
+        assert "<!-- flags:" not in path.read_text(encoding="utf-8")
+
+        reimport = world.sync_import(db)
+        assert_summary(reimport.summary, created=0, updated=0, errors=0)
+        assert card["flags"] == 0
+
         # A user-visible Anki edit is exported, including a flag-only change.
         card["flags"] = 6
         exported = world.sync_export(db)
@@ -101,7 +111,30 @@ def test_missing_flags_metadata_leaves_anki_flags_unmanaged(world: Any) -> None:
         )
 
 
-def test_keyless_managed_flags_survive_export_identity_recovery(world: Any) -> None:
+def test_empty_flags_comment_clears_existing_anki_flags_on_import(
+    world: Any,
+) -> None:
+    world.write_raw_deck(
+        "EmptyFlagsClear",
+        "<!-- note_key: empty-clear-key -->\n"
+        "<!-- flags: {} -->\n"
+        "Q: Question\nA: Answer\n",
+    )
+    note_id = world.add_anki_note(
+        deck_name="EmptyFlagsClear",
+        fields={"Question": "Question", "Answer": "Answer"},
+        note_key="empty-clear-key",
+    )
+    card = _card_by_ordinal(world, note_id, 0)
+    card["flags"] = 4
+
+    with world.db_session() as db:
+        imported = world.sync_import(db)
+        assert_summary(imported.summary, created=0, updated=1, errors=0)
+        assert card["flags"] == 0
+
+
+def test_keyless_empty_flags_comment_is_removed_on_export(world: Any) -> None:
     path = world.write_raw_deck(
         "KeylessFlags",
         "<!-- flags: {} -->\nQ: Question\nA: Answer\n",
@@ -114,13 +147,8 @@ def test_keyless_managed_flags_survive_export_identity_recovery(world: Any) -> N
     with world.db_session() as db:
         exported = world.sync_export(db)
         assert_summary(exported.summary, errors=0)
-        template_name = (
-            next(c for c in world.fs._note_types if c.name == "AnkiOpsQA")
-            .templates[0]
-            .name
-        )
         rendered = path.read_text(encoding="utf-8")
-        assert f'<!-- flags: {{"{template_name}": 0}} -->' in rendered
+        assert "<!-- flags:" not in rendered
         assert "<!-- note_key:" in rendered
 
 
