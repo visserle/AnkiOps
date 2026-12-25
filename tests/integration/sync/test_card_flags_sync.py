@@ -234,3 +234,16 @@ def test_regular_multiple_templates_map_flags_by_ordinal(world: Any) -> None:
         assert_summary(updated.summary, created=0, updated=1, errors=0)
         assert _card_by_ordinal(world, note_id, 0)["flags"] == 1
         assert _card_by_ordinal(world, note_id, 1)["flags"] == 0
+
+        exported = world.sync_export(db)
+        assert_summary(exported.summary, created=0, updated=1, errors=0)
+        rendered = path.read_text(encoding="utf-8")
+        assert '<!-- flags: {"Card 1": 1} -->' in rendered
+        assert '"Card 2": 0' not in rendered
+
+        # Omitted card keys still mean flag 0 for a managed note.
+        _card_by_ordinal(world, note_id, 1)["flags"] = 4
+        reimported = world.sync_import(db)
+        assert_summary(reimported.summary, created=0, updated=1, errors=0)
+        assert _card_by_ordinal(world, note_id, 0)["flags"] == 1
+        assert _card_by_ordinal(world, note_id, 1)["flags"] == 0

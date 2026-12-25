@@ -175,11 +175,13 @@ def _resolve_deck_notes(
             )
             continue
 
-        # Export only active flags. An empty flags comment is an import-side
-        # clear instruction; once Anki has no flagged cards, don't perpetuate it.
-        card_flags_for_markdown = (
-            observed_card_flags if any(observed_card_flags.values()) else None
-        )
+        # Export only active flags. Unlisted cards default to flag 0 on import,
+        # so zero entries add no information. An empty flags comment is an
+        # import-side clear instruction; don't perpetuate it once cleared.
+        active_card_flags = {
+            key: flag for key, flag in observed_card_flags.items() if flag
+        }
+        card_flags_for_markdown = active_card_flags or None
         observed_anki_hash = note_fingerprint(
             anki_note.note_type,
             anki_note.fields,

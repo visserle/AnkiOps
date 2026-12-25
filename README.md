@@ -245,7 +245,7 @@ Using the AnkiOps add-on, card flags are automatically synced in a html comment.
   <!-- flags: {"Card 1": 2} -->
   ```
 
-Flag values are `1` through `7`, `0` is accepted but carries no extra information. Use `flags: {}` to clear all of a note's card flags. An absent html comment is not treated as a clear. This prevents notes from losing existing flags on import when using the plain AnkiConnect add-on.
+Flag values are `1` through `7`. Set the flag to `0` to remove it or use `flags: {}` to clear all of a note's card flags. An absent html comment is not treated as a clearing of all flags. This prevents notes from losing existing flags when using the plain AnkiConnect add-on.
 
 ### What other features are there?
 
