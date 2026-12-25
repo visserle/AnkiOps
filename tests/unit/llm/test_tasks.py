@@ -71,6 +71,38 @@ def test_load_llm_task_catalog_loads_prompt_and_input_files_fields_and_request(
     assert task.card_flag_filter == (2, 4)
 
 
+@pytest.mark.parametrize(
+    ("flags_yaml", "expected"),
+    [("0", (0,)), ("5", (5,))],
+)
+def test_load_llm_task_catalog_accepts_single_card_flag(
+    llm_collection: Any,
+    write_file: Any,
+    llm_qa_config: Any,
+    flags_yaml: Any,
+    expected: Any,
+) -> None:
+    write_file(
+        llm_collection / "llm/grammar.yaml",
+        f"""
+        model: test
+        system_prompt: system
+        user_prompt: user
+        flags: {flags_yaml}
+        request:
+          max_notes_per_request: 1
+        """,
+    )
+
+    catalog = load_llm_task_catalog(
+        llm_collection,
+        note_type_configs=[llm_qa_config],
+    )
+
+    assert not catalog.errors
+    assert catalog.tasks_by_name["grammar"].card_flag_filter == expected
+
+
 def test_load_llm_task_catalog_defaults_tags_hidden(
     llm_collection: Any,
     write_file: Any,
@@ -177,6 +209,24 @@ def test_load_llm_task_catalog_defaults_tags_hidden(
             flags: []
             """,
             "'flags' must be a non-empty list",
+        ),
+        (
+            """
+            model: test
+            system_prompt: system
+            user_prompt: user
+            flags: true
+            """,
+            "'flags' must be an integer from 0 to 7 or a non-empty list",
+        ),
+        (
+            """
+            model: test
+            system_prompt: system
+            user_prompt: user
+            flags: 8
+            """,
+            "'flags' must be an integer from 0 to 7",
         ),
         (
             """

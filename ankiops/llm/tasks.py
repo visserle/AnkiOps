@@ -433,16 +433,25 @@ def _parse_field_rules(
 def _parse_card_flag_filter(value: Any, *, path: Path) -> tuple[int, ...] | None:
     if value is None:
         return None
-    if not isinstance(value, list) or not value:
-        raise LlmConfigError(
-            f"{path}: 'flags' must be a non-empty list of integers from 0 to 7"
-        )
-    flags: set[int] = set()
-    for index, flag in enumerate(value):
-        if isinstance(flag, bool) or not isinstance(flag, int) or not 0 <= flag <= 7:
+    if isinstance(value, int) and not isinstance(value, bool):
+        raw_flags = [value]
+    elif isinstance(value, list):
+        if not value:
             raise LlmConfigError(
-                f"{path}: 'flags[{index}]' must be an integer from 0 to 7"
+                f"{path}: 'flags' must be a non-empty list of integers from 0 to 7"
             )
+        raw_flags = value
+    else:
+        raise LlmConfigError(
+            f"{path}: 'flags' must be an integer from 0 to 7 or a non-empty list "
+            "of integers from 0 to 7"
+        )
+
+    flags: set[int] = set()
+    for index, flag in enumerate(raw_flags):
+        if isinstance(flag, bool) or not isinstance(flag, int) or not 0 <= flag <= 7:
+            key = f"flags[{index}]" if isinstance(value, list) else "flags"
+            raise LlmConfigError(f"{path}: '{key}' must be an integer from 0 to 7")
         flags.add(flag)
     return tuple(sorted(flags))
 
