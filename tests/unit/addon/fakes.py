@@ -165,6 +165,18 @@ class _FakeDB:
             for note in self.collection.notes.values()
         )
 
+    def all(self: Any, query: str, *note_ids: int) -> Any:
+        assert query == (
+            "select id, nid, ord from cards where nid in ("
+            + ",".join("?" for _ in note_ids)
+            + ")"
+        )
+        return [
+            (card.id, card.nid, card.ord)
+            for card in self.collection.cards.values()
+            if card.nid in note_ids
+        ]
+
 
 class _FakeDecks:
     def __init__(self: Any) -> None:
@@ -210,6 +222,7 @@ class _FakeCard:
         self.left = 0
         self.odue = 0
         self.odid = 0
+        self.flags = 0
 
     def snapshot(self: Any) -> Any:
         return (
@@ -236,6 +249,7 @@ class _ReadFakeCollection:
     def __init__(self: Any) -> None:
         self.model = _model(1, "AnkiOpsQA")
         self.decks = _FakeDecks()
+        self.db = _FakeDB(self)
         self.notes = {
             101: _FakeNote(
                 101,
@@ -261,6 +275,11 @@ class _ReadFakeCollection:
 
     def get_card(self: Any, card_id: int) -> Any:
         return self.cards[card_id]
+
+    def set_user_flag_for_cards(self: Any, flag: int, card_ids: list[int]) -> None:
+        for card_id in card_ids:
+            card = self.cards[card_id]
+            card.flags = (card.flags & ~0b111) | flag
 
 
 class _WriteFakeCollection(_FakeCollection):

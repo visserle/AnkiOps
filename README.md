@@ -85,7 +85,8 @@ A: 1, 3
 
 - The `note_key` is a stable identifier independent of Anki's note IDs and it is used to track notes across syncs.
 - The `note_type` comment is added just for the user's reference. Neither comment should be edited by hand.
-- The `tags` comment  is user-editable and synced with Anki's tags.
+- The `tags` comment is user-editable and synced with Anki's tags.
+- Optionally, `flags` can be synced using the AnkiOps add-on (see below). 
 
 Markdown files can also be created by exporting existing notes from Anki with `ankiops anki-to-files`, as explained in the following sections.
 
@@ -153,7 +154,7 @@ Please refer to the [LLM task guide](https://github.com/visserle/AnkiOps/blob/ma
 
 ### 6 Add-On
 
-For basic usage, you can use AnkiOps without the add-on. The add-on enables AnkiOpsConnect, which AnkiOps needs for operations related to collaboration. If you do not want to install the add-on, you can use AnkiOps with AnkiConnect (AnkiOpsConnect is twice as fast though).
+For basic usage, you can use AnkiOps without the add-on. The add-on enables AnkiOpsConnect, which AnkiOps needs for operations related to collaboration and syncing of card flags. If you do not want to install the add-on, you can use AnkiOps with AnkiConnect (AnkiOpsConnect is twice as fast though).
 
 Another feature of the add-on are the toolbar buttons for `af` and `fa`:
 
@@ -235,6 +236,16 @@ If you want it simple, just prompt an LLM (Codex, Claude Code, etc.) to edit you
 ### How do I upgrade AnkiOps to the latest version?
 
 AnkiOps is in early development, so breaking changes are expected. Use `uv tool upgrade ankiops` to upgrade AnkiOps. Delete local AnkiOps support files except your Markdown decks, re-initialize the same folder with `ankiops init`, and export from Anki with `ankiops af`. Since all files are git-tracked, you can easily spot any changes and roll back if needed.
+
+### How can I sync card flags?
+
+Using the AnkiOps add-on, card flags are automatically synced in a html comment. Non-cloze cards use their card-template names; cloze cards add the cloze number, e.g. `Cloze::c1`. 
+
+  ```markdown
+  <!-- flags: {"Card 1": 2} -->
+  ```
+
+Flag values are `1` through `7`. For no flags, `0` can be used, but contains no new information. Use `{}` to manage a note while clearing all of its cards flags. A missing html comment leaves flags unmanaged. Since flags may be set directly in Anki, an absent html comment is not treated as a clear; this prevents older Markdown notes from losing existing flags on import. 
 
 ### What other features are there?
 

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from blake3 import blake3
 
 from ankiops.note_types import NoteType
 
-_CLOZE_PATTERN = re.compile(r"\{\{c\d+::")
+_CLOZE_PATTERN = re.compile(r"\{\{c[1-9]\d*(?:,[1-9]\d*)*::")
 
 
 def normalize_tags(tags: Iterable[str] | str | None = None) -> tuple[str, ...]:
@@ -26,17 +26,37 @@ def normalize_tags(tags: Iterable[str] | str | None = None) -> tuple[str, ...]:
     return tuple(sorted(normalized))
 
 
+def normalize_card_flags(
+    card_flags: Mapping[str, int] | None,
+) -> dict[str, int] | None:
+    """Normalize card flag colors while preserving explicit zero values."""
+    if card_flags is None:
+        return None
+
+    normalized: dict[str, int] = {}
+    for key, flag in card_flags.items():
+        if not isinstance(key, str) or not key:
+            raise ValueError("Card flag keys must be non-empty strings")
+        if isinstance(flag, bool) or not isinstance(flag, int) or not 0 <= flag <= 7:
+            raise ValueError(f"Card flag for {key!r} must be an integer from 0 to 7")
+        normalized[key] = flag
+    return dict(sorted(normalized.items()))
+
+
 def _stable_payload(
     note_type: str,
     fields: dict[str, str],
     *,
     tags: Iterable[str] | str | None = (),
+    card_flags: Mapping[str, int] | None = None,
 ) -> bytes:
-    payload = {
+    payload: dict[str, object] = {
         "note_type": note_type,
         "fields": fields,
         "tags": list(normalize_tags(tags)),
     }
+    if card_flags is not None:
+        payload["card_flags"] = normalize_card_flags(card_flags)
     return json.dumps(
         payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")
     ).encode("utf-8")
@@ -47,9 +67,12 @@ def note_fingerprint(
     fields: dict[str, str],
     *,
     tags: Iterable[str] | str | None = (),
+    card_flags: Mapping[str, int] | None = None,
 ) -> str:
-    """Compute a stable note-level fingerprint from type + fields + tags."""
-    return blake3(_stable_payload(note_type, fields, tags=tags)).hexdigest(length=8)
+    """Compute a stable fingerprint from note fields/tags and optional flags."""
+    return blake3(
+        _stable_payload(note_type, fields, tags=tags, card_flags=card_flags)
+    ).hexdigest(length=8)
 
 
 @dataclass
@@ -60,9 +83,11 @@ class Note:
     note_type: str
     fields: dict[str, str]
     tags: tuple[str, ...] = ()
+    card_flags: dict[str, int] | None = None
 
     def __post_init__(self) -> None:
         self.tags = normalize_tags(self.tags)
+        self.card_flags = normalize_card_flags(self.card_flags)
 
     @property
     def identifier(self) -> str:

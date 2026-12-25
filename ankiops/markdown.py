@@ -2,24 +2,27 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ankiops.card_flags import note_card_flags_by_ordinal
 from ankiops.deck_sources import DeckSource
 from ankiops.note_types import (
     ANKIOPS_KEY_FIELD,
     NoteType,
     build_label_to_field_map,
 )
-from ankiops.notes import Note, normalize_tags
+from ankiops.notes import Note, normalize_card_flags, normalize_tags
 
 NOTE_SEPARATOR = "\n\n---\n\n"
 
 NOTE_KEY_COMMENT_RE = re.compile(r"^\s*<!--\s*note_key:\s*([a-zA-Z0-9-]+)\s*-->\s*$")
 NOTE_TYPE_COMMENT_RE = re.compile(r"^\s*<!--\s*note_type:\s*(.*?)\s*-->\s*$")
 TAGS_COMMENT_RE = re.compile(r"^\s*<!--\s*tags:\s*(.*?)\s*-->\s*$")
+FLAGS_COMMENT_RE = re.compile(r"^\s*<!--\s*flags:\s*(.*?)\s*-->\s*$")
 CODE_FENCE_RE = re.compile(r"^(```|~~~)")
 FIELD_LABEL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 FIELD_LABEL_CANDIDATE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*:)(?:\s|$)")
@@ -79,6 +82,50 @@ def format_tags_comment(tags: Iterable[str] | str | None) -> str | None:
     return f"<!-- tags: {' '.join(normalized)} -->"
 
 
+def parse_flags_comment(line: str) -> dict[str, int] | None:
+    """Parse a full-line flags comment; None means unmanaged metadata."""
+    match = FLAGS_COMMENT_RE.match(line)
+    if not match:
+        return None
+
+    def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate flag key {key!r}")
+            result[key] = value
+        return result
+
+    try:
+        raw_flags = json.loads(match.group(1), object_pairs_hook=reject_duplicate_keys)
+    except (json.JSONDecodeError, ValueError) as error:
+        raise ValueError(f"Invalid flags comment: {error}") from error
+    if not isinstance(raw_flags, dict):
+        raise ValueError("Flags comment must contain a JSON object")
+    if any(not isinstance(key, str) for key in raw_flags):
+        raise ValueError("Flag keys must be strings")
+    if any(
+        isinstance(flag, bool) or not isinstance(flag, int) or not 0 <= flag <= 7
+        for flag in raw_flags.values()
+    ):
+        raise ValueError("Flag values must be integers from 0 to 7")
+    return normalize_card_flags(raw_flags)
+
+
+def format_flags_comment(card_flags: dict[str, int] | None) -> str | None:
+    """Format managed card flags as canonical JSON in a Markdown comment."""
+    if card_flags is None:
+        return None
+    normalized = normalize_card_flags(card_flags)
+    assert normalized is not None
+    encoded = json.dumps(
+        normalized,
+        ensure_ascii=False,
+        separators=(", ", ": "),
+    )
+    return f"<!-- flags: {encoded} -->"
+
+
 def read_deck_file(
     file_path: Path,
     *,
@@ -119,6 +166,8 @@ def read_deck_file(
         note_key: str | None = None
         explicit_note_type: str | None = None
         tags: tuple[str, ...] = ()
+        card_flags: dict[str, int] | None = None
+        card_flags_line_number: int | None = None
         fields: dict[str, str] = {}
         current_field: str | None = None
         current_content: list[str] = []
@@ -154,6 +203,29 @@ def read_deck_file(
             tag_values = parse_tags_comment(line)
             if tag_values is not None:
                 tags = tag_values
+                continue
+
+            try:
+                parsed_flags = parse_flags_comment(line)
+            except ValueError as error:
+                raise ValueError(
+                    _with_parse_error_context(
+                        str(error),
+                        display_path=display_path,
+                        line_number=current_line_number,
+                    )
+                ) from error
+            if parsed_flags is not None:
+                if card_flags is not None:
+                    raise ValueError(
+                        _with_parse_error_context(
+                            "Duplicate flags comment.",
+                            display_path=display_path,
+                            line_number=current_line_number,
+                        )
+                    )
+                card_flags = parsed_flags
+                card_flags_line_number = current_line_number
                 continue
 
             label = line.partition(" ")[0]
@@ -241,9 +313,23 @@ def read_deck_file(
             note_type=note_type,
             fields=fields,
             tags=tags,
+            card_flags=card_flags,
         )
 
         errors = note.validate(config_by_name[note_type])
+        if note.card_flags is not None:
+            try:
+                note_card_flags_by_ordinal(note, config_by_name[note_type])
+            except ValueError as error:
+                raise ValueError(
+                    _with_parse_error_context(
+                        str(error),
+                        display_path=display_path,
+                        line_number=card_flags_line_number
+                        or first_field_line
+                        or note_start_line,
+                    )
+                ) from error
         if errors:
             raise ValueError(
                 _with_parse_error_context(
@@ -293,6 +379,9 @@ def render_notes_to_markdown(
         if note.note_key:
             parts.append(format_note_key_comment(note.note_key))
         parts.append(format_note_type_comment(note.note_type))
+        flags_comment = format_flags_comment(note.card_flags)
+        if flags_comment:
+            parts.append(flags_comment)
         tags_comment = format_tags_comment(note.tags)
         if tags_comment:
             parts.append(tags_comment)

@@ -7,11 +7,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from ankiops.card_flags import card_ordinals_for_note, note_card_flags_by_ordinal
 from ankiops.collection import deck_name_to_file_stem
 from ankiops.deck_sources import discover_deck_sources, load_note_types_for_collection
 from ankiops.interchange import serialize
 from ankiops.note_types import ANKIOPS_KEY_FIELD, NoteType
-from ankiops.notes import normalize_tags
+from ankiops.notes import Note, normalize_tags
 
 from .jobs import LlmItemStatus, TaskRunSummary
 from .models import ModelSpec, parse_model
@@ -40,6 +41,7 @@ class DiscoveryCounts:
     decks_seen: int
     decks_matched: int
     notes_seen: int
+    card_flag_matches: int | None = None
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,8 @@ class TaskPlanResult:
     system_prompt: str
     user_prompt: str
     request_defaults: str
+    card_flag_filter: tuple[int, ...] | None
+    card_flag_matches: int | None
     summary: TaskRunSummary
     field_surface: list[PlanFieldSurface]
     requests_estimate: int
@@ -276,7 +280,11 @@ def _discover_candidates(
     decks_seen = 0
     decks_matched = 0
     notes_seen = 0
+    card_flag_matches = 0
     ordinal = 0
+    selected_card_flags = (
+        set(task.card_flag_filter) if task.card_flag_filter is not None else None
+    )
 
     for deck in decks:
         if not isinstance(deck, dict):
@@ -297,13 +305,28 @@ def _discover_candidates(
         for note_index, note in enumerate(notes, start=1):
             if not isinstance(note, dict):
                 continue
+            ordinal += 1
+            if selected_card_flags is not None:
+                note_type_name = note.get("note_type")
+                note_type_config = (
+                    note_type_configs.get(note_type_name)
+                    if isinstance(note_type_name, str)
+                    else None
+                )
+                if note_type_config is not None:
+                    if not _matches_card_flag_filter(
+                        note=note,
+                        note_type_config=note_type_config,
+                        selected_card_flags=selected_card_flags,
+                    ):
+                        continue
+                    card_flag_matches += 1
             note_key = note.get("note_key")
             if not isinstance(note_key, str) or not note_key.strip():
                 raise ValueError(
                     "LLM tasks require note_key metadata: "
                     f"{source}:{deck_name} note {note_index}"
                 )
-            ordinal += 1
             items.append(
                 _discover_note(
                     task=task,
@@ -320,8 +343,49 @@ def _discover_candidates(
             decks_seen=decks_seen,
             decks_matched=decks_matched,
             notes_seen=notes_seen,
+            card_flag_matches=(
+                card_flag_matches if selected_card_flags is not None else None
+            ),
         ),
         items=items,
+    )
+
+
+def _matches_card_flag_filter(
+    *,
+    note: dict[str, Any],
+    note_type_config: NoteType,
+    selected_card_flags: set[int],
+) -> bool:
+    card_flags = note.get("flags")
+    fields = note.get("fields")
+    if (
+        card_flags is None
+        or not isinstance(card_flags, dict)
+        or not isinstance(fields, dict)
+    ):
+        return False
+    if not all(isinstance(field_value, str) for field_value in fields.values()):
+        return False
+
+    note_key = note.get("note_key")
+    try:
+        domain_note = Note(
+            note_key=note_key if isinstance(note_key, str) else None,
+            note_type=note_type_config.name,
+            fields=fields,
+            tags=normalize_tags(note.get("tags", ())),
+            card_flags=card_flags,
+        )
+        configured_flags = note_card_flags_by_ordinal(domain_note, note_type_config)
+    except ValueError:
+        return False
+    if configured_flags is None:
+        return False
+
+    return any(
+        configured_flags.get(ordinal, 0) in selected_card_flags
+        for ordinal in card_ordinals_for_note(domain_note, note_type_config)
     )
 
 
@@ -583,6 +647,8 @@ def _build_task_plan_result(
         system_prompt=task.system_prompt,
         user_prompt=task.user_prompt,
         request_defaults=_format_request_defaults(task.request),
+        card_flag_filter=task.card_flag_filter,
+        card_flag_matches=snapshot.counts.card_flag_matches,
         summary=summary,
         field_surface=_build_plan_field_surface(
             task=task,

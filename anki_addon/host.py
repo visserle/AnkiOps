@@ -12,7 +12,6 @@ from .actions import dispatch_action as default_dispatch_action
 
 ANKIOPS_CONNECT_HOST = "127.0.0.1"
 ANKIOPS_CONNECT_PORT = 8766
-ANKIOPS_CONNECT_BODY_LIMIT = 1024 * 1024
 ANKIOPS_CONNECT_MAIN_THREAD_TIMEOUT_SECONDS = 30
 
 
@@ -33,7 +32,6 @@ class AnkiOpsConnectHost:
         ] = default_dispatch_action,
         host: str = ANKIOPS_CONNECT_HOST,
         port: int = ANKIOPS_CONNECT_PORT,
-        body_limit: int = ANKIOPS_CONNECT_BODY_LIMIT,
         timeout_seconds: int = ANKIOPS_CONNECT_MAIN_THREAD_TIMEOUT_SECONDS,
     ) -> None:
         self._get_collection = get_collection
@@ -41,7 +39,6 @@ class AnkiOpsConnectHost:
         self._dispatch_action = dispatch_action
         self._host = host
         self._port = port
-        self._body_limit = body_limit
         self._timeout_seconds = timeout_seconds
         self._server: ThreadingHTTPServer | None = None
 
@@ -90,8 +87,6 @@ class AnkiOpsConnectHost:
             length = int(raw_length)
         except ValueError as error:
             raise ValueError("Invalid Content-Length header.") from error
-        if length > self._body_limit:
-            raise ValueError("AnkiOpsConnect request body is too large.")
         raw = handler.rfile.read(length)
         try:
             payload = json.loads(raw.decode("utf-8"))

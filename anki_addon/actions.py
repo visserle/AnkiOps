@@ -18,6 +18,7 @@ from .collection import (
     get_active_profile_action,
     get_media_dir_path_action,
     notes_info_action,
+    set_card_flags_action,
     update_note_action,
 )
 from .note_type_conversion import convert_notes_to_note_type_action
@@ -84,6 +85,7 @@ _ACTIONS: dict[str, AnkiOpsConnectAction] = {
     "findNotes": find_notes_action,
     "notesInfo": notes_info_action,
     "cardsInfo": cards_info_action,
+    "setCardFlags": set_card_flags_action,
     "modelNames": note_type_names_action,
     "modelFieldNames": note_type_field_names_action,
     "modelStyling": note_type_styling_action,

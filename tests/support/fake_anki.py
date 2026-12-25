@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -230,9 +231,6 @@ class MockAnki:
                 new_id = self.next_note_id
                 self.next_note_id += 1
 
-                card_id = self.next_card_id
-                self.next_card_id += 1
-
                 self.notes[new_id] = {
                     "noteId": new_id,
                     "modelName": note_data["modelName"],
@@ -240,15 +238,10 @@ class MockAnki:
                         field_name: {"value": field_value}
                         for field_name, field_value in note_data["fields"].items()
                     },
-                    "cards": [card_id],
+                    "cards": [],
                     "tags": list(normalize_tags(note_data.get("tags", ()))),
                 }
-                self.cards[card_id] = {
-                    "cardId": card_id,
-                    "note": new_id,
-                    "deckName": note_data["deckName"],
-                    "modelName": note_data["modelName"],
-                }
+                self._sync_note_cards(new_id, note_data["deckName"])
                 return new_id
 
             case "addNotes":
@@ -266,6 +259,7 @@ class MockAnki:
                         self.notes[note_id]["fields"][field_name] = {
                             "value": field_value
                         }
+                    self._sync_note_cards(note_id)
                 return None
 
             case "updateNote":
@@ -280,6 +274,7 @@ class MockAnki:
                         self.notes[note_id]["tags"] = list(
                             normalize_tags(note_info["tags"])
                         )
+                    self._sync_note_cards(note_id)
                 return None
 
             case "updateNoteTags":
@@ -313,6 +308,26 @@ class MockAnki:
                     if card_id in self.cards:
                         self.cards[card_id]["deckName"] = deck
                 return None
+
+            case "setCardFlags":
+                updated = 0
+                missing = 0
+                for update in params.get("updates", []):
+                    card = next(
+                        (
+                            card
+                            for card in self.cards.values()
+                            if card["note"] == update["noteId"]
+                            and card["ord"] == update["ord"]
+                        ),
+                        None,
+                    )
+                    if card is None:
+                        missing += 1
+                    else:
+                        card["flags"] = (card["flags"] & ~0b111) | update["flag"]
+                        updated += 1
+                return {"updated": updated, "missing": missing}
 
             case "findNotes":
                 query = params.get("query", "")
@@ -360,6 +375,62 @@ class MockAnki:
 
             case _:
                 return None
+
+    def _expected_card_ordinals(self: Any, note: dict[str, Any]) -> list[int]:
+        model_name = self._base_model_name(note["modelName"])
+        if model_name == "AnkiOpsCloze":
+            text = note["fields"].get("Text", {}).get("value", "")
+            numbers = {
+                int(number) - 1
+                for match in re.finditer(r"\{\{c([1-9]\d*(?:,[1-9]\d*)*)::", text)
+                for number in match.group(1).split(",")
+            }
+            return sorted(numbers)
+        if model_name == "AnkiOpsReversed":
+            return [0, 1]
+        return [0]
+
+    def _sync_note_cards(self: Any, note_id: int, deck_name: str | None = None) -> None:
+        note = self.notes[note_id]
+        existing_cards: dict[int, dict[str, Any]] = {}
+        for card_id in note["cards"]:
+            card = self.cards.get(card_id)
+            if card is None:
+                continue
+            card.setdefault("ord", 0)
+            card.setdefault("flags", 0)
+            existing_cards[card["ord"]] = card
+        new_card_deck_name = deck_name or next(
+            (card["deckName"] for card in existing_cards.values()), "Default"
+        )
+
+        desired_ordinals = self._expected_card_ordinals(note)
+        for ordinal, card in list(existing_cards.items()):
+            if ordinal not in desired_ordinals:
+                del self.cards[card["cardId"]]
+                del existing_cards[ordinal]
+
+        card_ids: list[int] = []
+        for ordinal in desired_ordinals:
+            card = existing_cards.get(ordinal)
+            if card is None:
+                card_id = self.next_card_id
+                self.next_card_id += 1
+                card = {
+                    "cardId": card_id,
+                    "note": note_id,
+                    "ord": ordinal,
+                    "flags": 0,
+                    "deckName": new_card_deck_name,
+                    "modelName": note["modelName"],
+                }
+                self.cards[card_id] = card
+            else:
+                if deck_name is not None:
+                    card["deckName"] = deck_name
+                card["modelName"] = note["modelName"]
+            card_ids.append(card["cardId"])
+        note["cards"] = card_ids
 
     def add_note(
         self: Any,

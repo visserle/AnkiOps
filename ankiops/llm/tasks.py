@@ -30,6 +30,7 @@ _SUPPORTED_TASK_KEYS = (
     "request",
     "fields",
     "tags",
+    "flags",
 )
 _MAX_INPUT_FILE_BYTES = 50 * 1024 * 1024
 _SUPPORTED_REQUEST_KEYS = (
@@ -109,6 +110,7 @@ class TaskConfig:
     default_field_access: FieldAccess = FieldAccess.EDITABLE
     field_rules: list[FieldAccessRule] = field(default_factory=list)
     tag_access: FieldAccess = FieldAccess.HIDDEN
+    card_flag_filter: tuple[int, ...] | None = None
     request: TaskRequestOptions = field(default_factory=TaskRequestOptions)
 
     def field_access(self, note_type: str, field_name: str) -> FieldAccess:
@@ -227,6 +229,7 @@ def _parse_task(
         path=path,
     )
     tag_access = _parse_tag_access(mapping.get("tags"), path=path)
+    card_flag_filter = _parse_card_flag_filter(mapping.get("flags"), path=path)
     request = _parse_request_options(mapping.get("request"), path=path)
 
     return TaskConfig(
@@ -240,6 +243,7 @@ def _parse_task(
         default_field_access=default_field_access,
         field_rules=field_rules,
         tag_access=tag_access,
+        card_flag_filter=card_flag_filter,
         request=request,
     )
 
@@ -424,6 +428,23 @@ def _parse_field_rules(
         )
 
     return default_access, rules
+
+
+def _parse_card_flag_filter(value: Any, *, path: Path) -> tuple[int, ...] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list) or not value:
+        raise LlmConfigError(
+            f"{path}: 'flags' must be a non-empty list of integers from 0 to 7"
+        )
+    flags: set[int] = set()
+    for index, flag in enumerate(value):
+        if isinstance(flag, bool) or not isinstance(flag, int) or not 0 <= flag <= 7:
+            raise LlmConfigError(
+                f"{path}: 'flags[{index}]' must be an integer from 0 to 7"
+            )
+        flags.add(flag)
+    return tuple(sorted(flags))
 
 
 def _parse_tag_access(value: Any, *, path: Path) -> FieldAccess:

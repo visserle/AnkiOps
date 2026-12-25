@@ -9,7 +9,7 @@ import pytest
 
 from ankiops.html_to_markdown import HTMLToMarkdown
 from ankiops.markdown import NOTE_SEPARATOR, DeckFile, read_deck_file
-from ankiops.note_types import NoteField, NoteType
+from ankiops.note_types import CardTemplate, NoteField, NoteType
 from ankiops.notes import (
     AnkiNote,
     Note,
@@ -32,6 +32,7 @@ def _qa_config() -> NoteType:
             NoteField(name="Question", label="Q:", identifying=True),
             NoteField(name="Answer", label="A:", identifying=True),
         ],
+        templates=[CardTemplate(name="Card 1", front="", back="")],
     )
 
 

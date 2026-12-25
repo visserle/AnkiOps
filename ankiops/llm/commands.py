@@ -337,6 +337,12 @@ def _show_plan(
     logger.info("Plan: %s (model=%s)", plan.task_name, plan.model)
     logger.info("Deck scope: %s", plan.deck_scope)
     logger.info("Serializer scope: %s", plan.serializer_scope)
+    if plan.card_flag_filter is not None:
+        logger.info(
+            "Flags filter: any card has color(s) %s; matching notes=%d",
+            ", ".join(str(flag) for flag in plan.card_flag_filter),
+            plan.card_flag_matches or 0,
+        )
     if plan.system_prompt_path is not None:
         logger.info("System prompt file: %s", plan.system_prompt_path)
     if plan.user_prompt_path is not None:

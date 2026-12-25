@@ -47,19 +47,17 @@ def _serialized_deck(
     note_type: Any = "AnkiOpsQA",
     fields: Any = None,
     tags: Any = None,
+    flags: Any = None,
 ) -> Any:
-    return {
-        "source": source,
-        "name": name,
-        "notes": [
-            {
-                "note_key": note_key,
-                "note_type": note_type,
-                "fields": fields or {"Question": "Q", "Answer": "A"},
-                "tags": [] if tags is None else tags,
-            }
-        ],
+    note = {
+        "note_key": note_key,
+        "note_type": note_type,
+        "fields": fields or {"Question": "Q", "Answer": "A"},
+        "tags": [] if tags is None else tags,
     }
+    if flags is not None:
+        note["flags"] = flags
+    return {"source": source, "name": name, "notes": [note]}
 
 
 @pytest.fixture
@@ -102,6 +100,25 @@ def test_in_memory_serialize(collection: Any, monkeypatch: Any) -> None:
     assert result["decks"][0]["source"] == "local"
     assert len(result["decks"][0]["notes"]) == 2
     assert result["decks"][0]["notes"][1]["note_key"] == "nk-2"
+    assert "flags" not in result["decks"][0]["notes"][0]
+
+
+def test_serialize_includes_managed_flags(collection: Any, monkeypatch: Any) -> None:
+    _set_collection_paths(monkeypatch, collection)
+    deck_file = collection / f"{deck_name_to_file_stem('TestDeck')}.md"
+    deck_file.write_text(
+        deck_file.read_text(encoding="utf-8").replace(
+            "<!-- note_key: nk-1 -->",
+            '<!-- note_key: nk-1 -->\n<!-- flags: {"Card 1": 2} -->',
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    result = serialize(collection)
+
+    assert result["decks"][0]["notes"][0]["flags"] == {"Card 1": 2}
+    assert "flags" not in result["decks"][0]["notes"][1]
 
 
 def test_serialize_includes_tags(collection: Any, monkeypatch: Any) -> None:
@@ -415,6 +432,39 @@ def test_roundtrip_preserves_tags(
     assert "<!-- tags: high-yield z -->" in content
 
 
+def test_roundtrip_preserves_flags_and_empty_managed_maps(
+    collection: Any, tmp_path: Any, fs: Any, monkeypatch: Any
+) -> None:
+    _set_collection_paths(monkeypatch, collection)
+    deck_file = collection / f"{deck_name_to_file_stem('TestDeck')}.md"
+    content = deck_file.read_text(encoding="utf-8")
+    content = content.replace(
+        "<!-- note_key: nk-1 -->",
+        '<!-- note_key: nk-1 -->\n<!-- flags: {"Card 1": 2} -->',
+        1,
+    )
+    content = content.replace(
+        "<!-- note_key: nk-2 -->",
+        "<!-- note_key: nk-2 -->\n<!-- flags: {} -->",
+        1,
+    )
+    deck_file.write_text(content, encoding="utf-8")
+
+    serialized_data = serialize(collection)
+    notes = serialized_data["decks"][0]["notes"]
+    assert notes[0]["flags"] == {"Card 1": 2}
+    assert notes[1]["flags"] == {}
+    fresh_dir = tmp_path / "fresh-flags"
+    fresh_dir.mkdir()
+    _set_collection_paths(monkeypatch, fresh_dir)
+    _init_collection(fresh_dir, fs)
+    deserialize(serialized_data, collection_root=fresh_dir, overwrite=True)
+
+    output = (fresh_dir / "TestDeck.md").read_text(encoding="utf-8")
+    assert '<!-- flags: {"Card 1": 2} -->' in output
+    assert "<!-- flags: {} -->" in output
+
+
 def test_deserialize_requires_initialized_collection(tmp_path: Any, fs: Any) -> None:
     note_types_dir = tmp_path / "note_types"
     fs.eject_default_note_types(note_types_dir)
@@ -497,6 +547,18 @@ def test_deserialize_requires_initialized_collection(tmp_path: Any, fs: Any) -> 
                 ]
             },
             "tags must contain only strings",
+        ),
+        (
+            {"decks": [_serialized_deck(flags=[2])]},
+            "flags must be an object",
+        ),
+        (
+            {"decks": [_serialized_deck(flags={"Card 1": True})]},
+            "invalid flags: Card flag for 'Card 1' must be an integer",
+        ),
+        (
+            {"decks": [_serialized_deck(flags={"Unknown": 2})]},
+            "Unknown flag key 'Unknown'",
         ),
     ],
 )

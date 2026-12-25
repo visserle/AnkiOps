@@ -8,7 +8,11 @@ import pytest
 
 from ankiops.collection import LLM_DB_FILENAME
 from ankiops.git import GitRepository
-from ankiops.llm.planning import plan_task
+from ankiops.llm.planning import (
+    build_note_request_payload,
+    materialize_task_context,
+    plan_task,
+)
 from ankiops.llm.tasks import FieldAccess
 from ankiops.sync.state import SyncState
 from tests.support.deck_files import DeckFileHarness
@@ -107,6 +111,115 @@ def test_plan_task_summarizes_scope_surface_and_does_not_persist(
     assert "Answer" in surface_by_type["AnkiOpsChoice"].read_only_fields
     assert surface_by_type["AnkiOpsQA"].tag_access is FieldAccess.HIDDEN
     assert not (llm_collection / "llm" / LLM_DB_FILENAME).exists()
+
+
+def test_plan_task_filters_by_any_managed_flag_without_sending_flags(
+    llm_collection: Any,
+    write_file: Any,
+) -> None:
+    _eject_note_types(llm_collection)
+    write_file(
+        llm_collection / "Deck.md",
+        """
+        <!-- note_key: nk-1 -->
+        <!-- flags: {"Card 1": 2} -->
+        Q: flagged two
+        A: answer
+
+        ---
+
+        <!-- note_key: nk-2 -->
+        <!-- note_type: AnkiOpsCloze -->
+        <!-- flags: {"Cloze::c2": 4} -->
+        T: Card one {{c1::alpha}} and card two {{c2::beta}}
+
+        ---
+
+        <!-- note_key: nk-3 -->
+        <!-- flags: {"Card 1": 1} -->
+        Q: other color
+        A: answer
+
+        ---
+
+        <!-- note_key: nk-4 -->
+        Q: unmanaged
+        A: answer
+        """,
+    )
+    write_file(
+        llm_collection / "llm/flagged.yaml",
+        """
+        model: test
+        system_prompt: Select flagged notes.
+        user_prompt: Review the note.
+        flags: [2, 4]
+        request:
+          max_notes_per_request: 2
+        """,
+    )
+
+    plan = plan_task(collection_root=llm_collection, task_name="flagged")
+    context = materialize_task_context(
+        collection_root=llm_collection,
+        task_name="flagged",
+        model_override=None,
+        deck_override=None,
+    )
+    first_payload = context.discovery_snapshot.items[0].payload
+
+    assert plan.card_flag_filter == (2, 4)
+    assert plan.card_flag_matches == 2
+    assert plan.summary.notes_seen == 4
+    assert plan.summary.eligible == 2
+    assert plan.requests_estimate == 2
+    assert first_payload is not None
+    assert "flags" not in build_note_request_payload(first_payload)
+
+
+def test_plan_task_flag_zero_filter_requires_managed_metadata(
+    llm_collection: Any,
+    write_file: Any,
+) -> None:
+    _eject_note_types(llm_collection)
+    write_file(
+        llm_collection / "Deck.md",
+        """
+        <!-- note_key: nk-managed-clear -->
+        <!-- flags: {} -->
+        Q: explicitly clear
+        A: answer
+
+        ---
+
+        <!-- note_key: nk-unmanaged -->
+        Q: no flag metadata
+        A: answer
+
+        ---
+
+        <!-- note_key: nk-other-color -->
+        <!-- flags: {"Card 1": 2} -->
+        Q: flagged
+        A: answer
+        """,
+    )
+    write_file(
+        llm_collection / "llm/unflagged.yaml",
+        """
+        model: test
+        system_prompt: Select explicitly managed unflagged notes.
+        user_prompt: Review the note.
+        flags: [0]
+        request:
+          max_notes_per_request: 1
+        """,
+    )
+
+    plan = plan_task(collection_root=llm_collection, task_name="unflagged")
+
+    assert plan.card_flag_matches == 1
+    assert plan.summary.eligible == 1
 
 
 def test_plan_task_rejects_missing_note_key_before_discovery(

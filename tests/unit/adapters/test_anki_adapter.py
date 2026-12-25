@@ -174,6 +174,90 @@ def test_fetch_notes_info_maps_tags() -> None:
     assert notes[101].tags == ("a", "z")
 
 
+def test_set_flags_deduplicates_note_ordinal_updates() -> None:
+    invoke = _InvokeRecorder({"updated": 2, "missing": 0})
+    adapter = Anki(invoke_func=invoke)
+
+    errors = adapter.set_card_flags_by_note_ordinal(
+        [(202, 1, 3), (101, 0, 0), (202, 1, 3)]
+    )
+
+    assert errors == []
+    assert invoke.calls == [
+        (
+            "setCardFlags",
+            {
+                "updates": [
+                    {"noteId": 101, "ord": 0, "flag": 0},
+                    {"noteId": 202, "ord": 1, "flag": 3},
+                ]
+            },
+        )
+    ]
+
+
+def test_set_flags_sends_large_update_list_in_one_request() -> None:
+    update_count = 5_001
+    invoke = _InvokeRecorder({"updated": update_count, "missing": 0})
+    adapter = Anki(invoke_func=invoke)
+    updates = [(note_id + 1, 0, 2) for note_id in range(update_count)]
+
+    errors = adapter.set_card_flags_by_note_ordinal(updates)
+
+    assert errors == []
+    assert len(invoke.calls) == 1
+    action, params = invoke.calls[0]
+    assert action == "setCardFlags"
+    assert len(params["updates"]) == update_count
+
+
+def test_set_flags_accepts_missing_cards_from_card_generation() -> None:
+    adapter = Anki(invoke_func=_InvokeRecorder({"updated": 0, "missing": 1}))
+
+    assert adapter.set_card_flags_by_note_ordinal([(101, 2, 4)]) == []
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        (True, 0, 1),
+        (1, False, 1),
+        (1, 0, False),
+        (1.5, 0, 1),
+        ("1", 0, 1),
+    ],
+)
+def test_set_flags_rejects_non_integer_identifiers_and_values(
+    update: tuple[Any, Any, Any],
+) -> None:
+    invoke = _InvokeRecorder()
+    adapter = Anki(invoke_func=invoke)
+
+    errors = adapter.set_card_flags_by_note_ordinal([update])
+
+    assert errors and "positive" in errors[0]
+    assert invoke.calls == []
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"updated": True, "missing": 0},
+        {"updated": 0, "missing": 0},
+        {"updated": 1, "missing": -1},
+        {"updated": "1", "missing": 0},
+    ],
+)
+def test_set_flags_rejects_malformed_update_counts(
+    response: dict[str, Any],
+) -> None:
+    adapter = Anki(invoke_func=_InvokeRecorder(response))
+
+    errors = adapter.set_card_flags_by_note_ordinal([(101, 0, 2)])
+
+    assert errors and "unexpected response" in errors[0]
+
+
 def test_convert_notes_to_note_type_calls_ankiops_connect_action() -> None:
     invoke = _InvokeRecorder()
     adapter = Anki(invoke_func=invoke)

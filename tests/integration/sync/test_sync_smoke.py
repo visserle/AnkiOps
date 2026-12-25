@@ -88,6 +88,8 @@ def _insert_mock_note(
     mock_anki.cards[card_id] = {
         "cardId": card_id,
         "note": note_id,
+        "ord": 0,
+        "flags": 0,
         "deckName": deck_name,
         "modelName": "AnkiOpsQA",
     }

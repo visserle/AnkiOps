@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 from http.server import BaseHTTPRequestHandler
 from types import SimpleNamespace
 from typing import Any, cast
@@ -78,6 +79,31 @@ def test_host_reads_json_request_body() -> None:
     )
 
     assert host.read_payload(handler) == {"action": "version", "params": {}}
+
+
+def test_host_reads_json_request_body_larger_than_one_mib() -> None:
+    host = AnkiOpsConnectHost(
+        get_collection=lambda: object(),
+        run_on_main=lambda work: work(),
+    )
+    large_value = "x" * (1024 * 1024)
+    request_payload = {"action": "version", "params": {"value": large_value}}
+    body = json.dumps(request_payload).encode("utf-8")
+    handler = cast(
+        BaseHTTPRequestHandler,
+        SimpleNamespace(
+            headers={
+                "Content-Type": "application/json",
+                "Content-Length": str(len(body)),
+            },
+            rfile=io.BytesIO(body),
+        ),
+    )
+
+    payload = host.read_payload(handler)
+
+    assert len(body) > 1024 * 1024
+    assert len(payload["params"]["value"]) == 1024 * 1024
 
 
 def test_host_rejects_invalid_content_length() -> None:

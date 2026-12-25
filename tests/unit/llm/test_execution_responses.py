@@ -47,6 +47,7 @@ def _candidate(llm_qa_config: Any) -> EligibleCandidate:
         serialized_note={
             "note_key": "nk-1",
             "note_type": "AnkiOpsQA",
+            "flags": {"Card 1": 2},
             "fields": {
                 "Question": "Broken",
                 "Answer": "Existing answer",
@@ -251,6 +252,7 @@ def test_apply_batch_parsed_response_updates_editable_fields(
         "Extra": "Book",
         "AI Notes": "Private",
     }
+    assert candidate.serialized_note["flags"] == {"Card 1": 2}
 
 
 def test_apply_batch_parsed_response_updates_editable_tags(llm_qa_config: Any) -> None:

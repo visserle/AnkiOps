@@ -61,6 +61,7 @@ Task files accept these top-level keys:
 - `system_prompt` and `user_prompt`: Inline text or a `file` mapping. File paths are relative to the task YAML and must stay within the collection.
 - `fields`: Sets `default_access` and field rules for `editable`, `read_only`, or `hidden` access. Rules map note-type patterns to field-name patterns. Patterns use shell-style wildcards such as `*`.
 - `tags`: Sets tag access to `editable`, `read_only`, or `hidden`. Tags default to `hidden` when you omit this key.
+- `flags`: Optional list of card flag colors (`0`–`7`) used to filter candidates. A note is selected if any generated card has one of the listed colors. The filter selects the whole note. LLM tasks do not edit flags.
 - `request`: Requires `max_notes_per_request`. It can also set `temperature` and `reasoning`. AnkiOps accepts `none`, `low`, `medium`, `high`, or `xhigh`, but each model supports a subset.
 - `input_files`: Optional relative file paths sent to every request for the task. Files are uploaded once per run and expire automatically after one hour. Their combined size must not exceed 50 MB.
 

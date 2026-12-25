@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
+from ankiops.card_flags import card_ordinal_for_flag_key
 from ankiops.collection import (
     ANKIOPS_DB,
     deck_name_to_file_stem,
@@ -30,7 +31,7 @@ from ankiops.markdown import (
 )
 from ankiops.media import extract_media_references
 from ankiops.note_types import NoteType
-from ankiops.notes import Note
+from ankiops.notes import Note, normalize_card_flags
 
 logger = logging.getLogger(__name__)
 
@@ -102,15 +103,17 @@ def serialize(
     ]
 
     for parsed_source, parsed_deck in filtered_decks:
-        notes_data = [
-            {
+        notes_data = []
+        for note in parsed_deck.parsed.notes:
+            note_data: dict[str, Any] = {
                 "note_key": note.note_key,
                 "note_type": note.note_type,
                 "fields": note.fields,
                 "tags": list(note.tags),
             }
-            for note in parsed_deck.parsed.notes
-        ]
+            if note.card_flags is not None:
+                note_data["flags"] = note.card_flags
+            notes_data.append(note_data)
         if not notes_data:
             continue
         decks_data = serialized_data["decks"]
@@ -403,6 +406,7 @@ def _write_validated_decks(
                 note_type=cast(str, note["note_type"]),
                 fields=cast(dict[str, str], note["fields"]),
                 tags=tuple(cast(list[str], note["tags"])),
+                card_flags=cast(dict[str, int] | None, note["card_flags"]),
             )
             for note in deck.notes
         ]
@@ -533,6 +537,7 @@ def _validate_serialized_data(
             note_type = raw_note.get("note_type")
             fields = raw_note.get("fields")
             tags = raw_note.get("tags")
+            raw_flags = raw_note.get("flags")
             note_errors_start = len(errors)
 
             note_key: str | None = None
@@ -586,6 +591,25 @@ def _validate_serialized_data(
                     if not isinstance(tag, str):
                         errors.append(f"{context} tags must contain only strings.")
 
+            card_flags: dict[str, int] | None = None
+            if raw_flags is not None:
+                if not isinstance(raw_flags, dict):
+                    errors.append(f"{context} flags must be an object.")
+                else:
+                    try:
+                        card_flags = normalize_card_flags(raw_flags)
+                        assert card_flags is not None
+                        flag_config = (
+                            configs.get(note_type)
+                            if isinstance(note_type, str)
+                            else None
+                        )
+                        if flag_config is not None:
+                            for key in card_flags:
+                                card_ordinal_for_flag_key(flag_config, key)
+                    except ValueError as error:
+                        errors.append(f"{context} has invalid flags: {error}")
+
             if len(errors) == note_errors_start:
                 notes.append(
                     {
@@ -593,6 +617,7 @@ def _validate_serialized_data(
                         "note_type": note_type,
                         "fields": dict(fields),
                         "tags": list(tags),
+                        "card_flags": card_flags,
                     }
                 )
 

@@ -40,6 +40,7 @@ def test_load_llm_task_catalog_loads_prompt_and_input_files_fields_and_request(
           hidden:
             "AnkiOpsChoice": ["Answer"]
         tags: editable
+        flags: [4, 2, 4]
         """,
     )
 
@@ -67,6 +68,7 @@ def test_load_llm_task_catalog_loads_prompt_and_input_files_fields_and_request(
     assert task.field_access("AnkiOpsQA", "AI Notes") is FieldAccess.EDITABLE
     assert task.field_access("AnkiOpsChoice", "Answer") is FieldAccess.HIDDEN
     assert task.tag_access is FieldAccess.EDITABLE
+    assert task.card_flag_filter == (2, 4)
 
 
 def test_load_llm_task_catalog_defaults_tags_hidden(
@@ -166,6 +168,33 @@ def test_load_llm_task_catalog_defaults_tags_hidden(
               max_notes_per_request: 1
             """,
             "'tags' must be one of",
+        ),
+        (
+            """
+            model: test
+            system_prompt: system
+            user_prompt: user
+            flags: []
+            """,
+            "'flags' must be a non-empty list",
+        ),
+        (
+            """
+            model: test
+            system_prompt: system
+            user_prompt: user
+            flags: [true]
+            """,
+            "flags[0]' must be an integer from 0 to 7",
+        ),
+        (
+            """
+            model: test
+            system_prompt: system
+            user_prompt: user
+            flags: [8]
+            """,
+            "flags[0]' must be an integer from 0 to 7",
         ),
     ],
 )

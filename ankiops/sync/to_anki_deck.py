@@ -5,15 +5,22 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from ankiops.anki import Anki
+from ankiops.card_flags import (
+    anki_card_flags_by_ordinal,
+    desired_flags_for_ordinals,
+    flags_by_key_for_ordinals,
+)
 from ankiops.collab.tags import LEECH_TAG, exclude_leech_tags
 from ankiops.collection import file_stem_to_deck_name
 from ankiops.markdown import (
     NOTE_SEPARATOR,
     DeckFile,
+    format_flags_comment,
     format_note_key_comment,
     format_note_type_comment,
     is_code_fence_line,
     is_note_type_comment,
+    parse_flags_comment,
     parse_note_key_comment,
     parse_tags_comment,
     write_deck_file,
@@ -127,7 +134,11 @@ def _find_managed_metadata_indices(lines: list[str]) -> set[int]:
             continue
         if in_code_block:
             continue
-        if parse_note_key_comment(line) is not None or is_note_type_comment(line):
+        if (
+            parse_note_key_comment(line) is not None
+            or is_note_type_comment(line)
+            or parse_flags_comment(line) is not None
+        ):
             indices.add(line_index)
     return indices
 
@@ -146,6 +157,9 @@ def _upsert_note_metadata_in_block(block: str, note: Note, note_key: str | None)
     if note_key:
         metadata_lines.append(format_note_key_comment(note_key))
     metadata_lines.append(format_note_type_comment(note.note_type))
+    flags_comment = format_flags_comment(note.card_flags)
+    if flags_comment:
+        metadata_lines.append(flags_comment)
 
     tag_idx = _find_tags_comment_index(content_lines)
     insert_idx = (
@@ -323,6 +337,7 @@ def _sync_keyed_note(
     queue_note_mapping: Callable[[str, int], None],
     clear_note_mapping: Callable[[str], None],
     queue_import_fingerprint: Callable[[str, str, str], None],
+    card_flag_updates: list[tuple[int, int, int]],
 ) -> None:
     note_key = parsed_note.note_key
     if note_key is None:
@@ -358,6 +373,8 @@ def _sync_keyed_note(
     if not anki_note:
         html_fields = _to_html(parsed_note, cfg, markdown_to_html)
         html_fields[ANKIOPS_KEY_FIELD.name] = note_key
+        desired_card_flags = desired_flags_for_ordinals(parsed_note, cfg)
+        desired_card_flags_by_key = flags_by_key_for_ordinals(cfg, desired_card_flags)
         result.add_change(
             Change(
                 ChangeType.CREATE,
@@ -372,8 +389,10 @@ def _sync_keyed_note(
                         parsed_note.note_type,
                         html_fields,
                         tags=tags,
+                        card_flags=desired_card_flags_by_key,
                     ),
                     "tags": tags,
+                    "card_flags_by_ordinal": desired_card_flags,
                 },
             )
         )
@@ -404,10 +423,24 @@ def _sync_keyed_note(
         cards_to_move.extend(cards_to_move_for_note)
 
     needs_note_type_conversion = anki_note.note_type != parsed_note.note_type
+    current_card_flags_by_ordinal: dict[int, int] = {}
+    current_card_flags_by_key: dict[str, int] | None = None
+    if parsed_note.card_flags is not None and not needs_note_type_conversion:
+        try:
+            current_card_flags_by_ordinal, current_card_flags_by_key = (
+                anki_card_flags_by_ordinal(anki_note, cfg, anki_cards)
+            )
+        except ValueError as error:
+            result.errors.append(
+                f"Failed to read card flags for {parsed_note.identifier}: {error}"
+            )
+            return
+
     current_anki_hash = note_fingerprint(
         anki_note.note_type,
         anki_note.fields,
         tags=anki_note.tags,
+        card_flags=current_card_flags_by_key,
     )
     cached = note_import_fingerprints_by_note_key.get(note_key)
     if not needs_note_type_conversion and cached == (md_hash, current_anki_hash):
@@ -418,10 +451,23 @@ def _sync_keyed_note(
     html_fields = _to_html(parsed_note, cfg, markdown_to_html)
     if anki_note.fields.get(ANKIOPS_KEY_FIELD.name, "") != note_key:
         html_fields[ANKIOPS_KEY_FIELD.name] = note_key
+    target_anki_card_flags_by_ordinal = (
+        desired_flags_for_ordinals(
+            parsed_note,
+            cfg,
+            current_ordinals=set(current_card_flags_by_ordinal),
+        )
+        if parsed_note.card_flags is not None
+        else None
+    )
+    target_anki_card_flags_by_key = flags_by_key_for_ordinals(
+        cfg, target_anki_card_flags_by_ordinal
+    )
     target_anki_hash = note_fingerprint(
         parsed_note.note_type,
         html_fields,
         tags=tags,
+        card_flags=target_anki_card_flags_by_key,
     )
 
     if needs_note_type_conversion:
@@ -462,15 +508,56 @@ def _sync_keyed_note(
             )
         )
 
-    if not needs_note_type_conversion and _anki_note_match(
-        html_fields, tags, anki_note
-    ):
+    content_matches = _anki_note_match(html_fields, tags, anki_note)
+    if needs_note_type_conversion and parsed_note.card_flags is not None:
+        target_card_flags = target_anki_card_flags_by_ordinal
+        if target_card_flags:
+            card_flag_updates.extend(
+                (note_id, ordinal, flag)
+                for ordinal, flag in target_card_flags.items()
+                if flag or needs_note_type_conversion
+            )
+
+    if not needs_note_type_conversion and content_matches:
+        if parsed_note.card_flags is not None:
+            target_card_flags = target_anki_card_flags_by_ordinal or {}
+            note_card_flag_updates = [
+                (note_id, ordinal, target_card_flags.get(ordinal, 0))
+                for ordinal in sorted(current_card_flags_by_ordinal)
+                if current_card_flags_by_ordinal.get(ordinal, 0)
+                != target_card_flags.get(ordinal, 0)
+            ]
+            if note_card_flag_updates:
+                card_flag_updates.extend(note_card_flag_updates)
+                result.add_change(
+                    Change(
+                        ChangeType.UPDATE,
+                        note_id,
+                        parsed_note.identifier,
+                        {
+                            "note_key": note_key,
+                            "md_hash": md_hash,
+                            "import_anki_hash": target_anki_hash,
+                            "card_flags_only": True,
+                        },
+                    )
+                )
+                return
         result.add_change(Change(ChangeType.SKIP, note_id, parsed_note.identifier))
         queue_import_fingerprint(note_key, md_hash, current_anki_hash)
         return
 
-    if needs_note_type_conversion and _anki_note_match(html_fields, tags, anki_note):
+    if needs_note_type_conversion and content_matches:
         return
+
+    if parsed_note.card_flags is not None and not needs_note_type_conversion:
+        target_card_flags = target_anki_card_flags_by_ordinal
+        if target_card_flags:
+            card_flag_updates.extend(
+                (note_id, ordinal, flag)
+                for ordinal, flag in target_card_flags.items()
+                if current_card_flags_by_ordinal.get(ordinal, 0) != flag
+            )
 
     result.add_change(
         Change(
@@ -506,6 +593,8 @@ def _sync_new_note(
     new_note_key = state.generate_note_key()
     html_fields = _to_html(parsed_note, cfg, markdown_to_html)
     html_fields[ANKIOPS_KEY_FIELD.name] = new_note_key
+    desired_card_flags = desired_flags_for_ordinals(parsed_note, cfg)
+    desired_card_flags_by_key = flags_by_key_for_ordinals(cfg, desired_card_flags)
     result.add_change(
         Change(
             ChangeType.CREATE,
@@ -520,8 +609,10 @@ def _sync_new_note(
                     parsed_note.note_type,
                     html_fields,
                     tags=sync_tags,
+                    card_flags=desired_card_flags_by_key,
                 ),
                 "tags": sync_tags,
+                "card_flags_by_ordinal": desired_card_flags,
             },
         )
     )
@@ -646,6 +737,7 @@ def _apply_changes_and_update_state(
     state: SyncState,
     result: SyncReport,
     cards_to_move: list[int],
+    card_flag_updates: list[tuple[int, int, int]],
     note_type_conversions: list[_NoteTypeConversion],
     note_ids_by_note_key: dict[str, int],
     global_note_keys: set[str],
@@ -681,6 +773,17 @@ def _apply_changes_and_update_state(
         cards_to_move,
     )
     result.errors.extend(errors)
+    if not errors:
+        for note_id, create_change in zip(created_ids, creates):
+            target_card_flags = create_change.context.get("card_flags_by_ordinal")
+            if note_id is None or target_card_flags is None:
+                continue
+            card_flag_updates.extend(
+                (note_id, ordinal, flag)
+                for ordinal, flag in target_card_flags.items()
+                if flag
+            )
+        result.errors.extend(anki.set_card_flags_by_note_ordinal(card_flag_updates))
     delete_failed = any(err.startswith("Failed delete") for err in errors)
 
     note_key_assignments: list[tuple[Note, str]] = []
@@ -767,6 +870,7 @@ def sync_deck_to_anki(
     deck_context = _resolve_deck_context(fs, deck_ids_by_name, state)
     result = SyncReport.for_notes(name=deck_context.deck_name, file_path=fs.file_path)
     cards_to_move: list[int] = []
+    card_flag_updates: list[tuple[int, int, int]] = []
     moved_from_decks: set[str] = set()
     note_type_conversions: list[_NoteTypeConversion] = []
 
@@ -803,6 +907,7 @@ def sync_deck_to_anki(
             parsed_note.note_type,
             parsed_note.fields,
             tags=parsed_note.tags,
+            card_flags=parsed_note.card_flags,
         )
         sync_tags = (
             exclude_leech_tags(parsed_note.tags) if is_collab else parsed_note.tags
@@ -828,6 +933,7 @@ def sync_deck_to_anki(
                 queue_note_mapping=_queue_note_mapping,
                 clear_note_mapping=_clear_note_mapping,
                 queue_import_fingerprint=_queue_import_fingerprint,
+                card_flag_updates=card_flag_updates,
             )
         else:
             _sync_new_note(
@@ -856,6 +962,7 @@ def sync_deck_to_anki(
         state=state,
         result=result,
         cards_to_move=cards_to_move,
+        card_flag_updates=card_flag_updates,
         note_type_conversions=note_type_conversions,
         note_ids_by_note_key=note_ids_by_note_key,
         global_note_keys=global_note_keys,

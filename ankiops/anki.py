@@ -123,6 +123,65 @@ class Anki:
         )
         return {card["cardId"]: card for card in cards if card}
 
+    def set_card_flags_by_note_ordinal(
+        self, updates: list[tuple[int, int, int]]
+    ) -> list[str]:
+        """Set flag colors for generated cards, addressed by note ID + ordinal."""
+        if not updates:
+            return []
+
+        normalized: dict[tuple[int, int], int] = {}
+        for note_id, ordinal, flag in updates:
+            if (
+                isinstance(note_id, bool)
+                or not isinstance(note_id, int)
+                or isinstance(ordinal, bool)
+                or not isinstance(ordinal, int)
+                or isinstance(flag, bool)
+                or not isinstance(flag, int)
+                or note_id <= 0
+                or ordinal < 0
+                or not 0 <= flag <= 7
+            ):
+                return [
+                    "Failed to update card flags: note IDs must be positive, "
+                    "ordinals non-negative, and flag values from 0 to 7."
+                ]
+            key = (note_id, ordinal)
+            previous = normalized.get(key)
+            if previous is not None and previous != flag:
+                return [
+                    "Failed to update card flags: conflicting values for "
+                    f"note {note_id}, ordinal {ordinal}."
+                ]
+            normalized[key] = flag
+
+        normalized_updates = [
+            {"noteId": note_id, "ord": ordinal, "flag": flag}
+            for (note_id, ordinal), flag in sorted(normalized.items())
+        ]
+        try:
+            result = self._invoke("setCardFlags", updates=normalized_updates)
+        except AnkiConnectionError as error:
+            return [f"Failed to update card flags: {error}"]
+        if isinstance(result, str):
+            return [f"Failed to update card flags: {result}"]
+        if not isinstance(result, dict):
+            return [f"Failed to update card flags: unexpected response {result!r}"]
+        updated = result.get("updated")
+        missing = result.get("missing", 0)
+        if (
+            isinstance(updated, bool)
+            or not isinstance(updated, int)
+            or updated < 0
+            or isinstance(missing, bool)
+            or not isinstance(missing, int)
+            or missing < 0
+            or updated + missing != len(normalized_updates)
+        ):
+            return [f"Failed to update card flags: unexpected response {result!r}"]
+        return []
+
     def fetch_notes_info(self, note_ids: list[int]) -> dict[int, AnkiNote]:
         if not note_ids:
             return {}
@@ -388,7 +447,12 @@ class Anki:
             )
             action_tags.append("change_deck")
 
-        for update_change in updates:
+        note_updates = [
+            update_change
+            for update_change in updates
+            if "html_fields" in update_change.context
+        ]
+        for update_change in note_updates:
             note_id = update_change.entity_id
             fields = update_change.context.get("html_fields", {})
             note_tags = normalize_tags(update_change.context.get("tags", ()))
@@ -422,7 +486,8 @@ class Anki:
                         if isinstance(action_result, str):
                             errors.append(
                                 "Update failed "
-                                f"({updates[update_idx].entity_repr}): {action_result}"
+                                f"({note_updates[update_idx].entity_repr}): "
+                                f"{action_result}"
                             )
                         update_idx += 1
                     elif tag == "create_deck":

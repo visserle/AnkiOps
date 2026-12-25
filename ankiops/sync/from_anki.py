@@ -2,9 +2,10 @@
 
 import logging
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from ankiops.anki import Anki
+from ankiops.card_flags import anki_card_flags_by_ordinal
 from ankiops.collab.tags import exclude_leech_tags
 from ankiops.collection import (
     deck_name_to_file_stem,
@@ -68,6 +69,8 @@ def _from_html(
     anki_note: AnkiNote,
     config: NoteType,
     html_to_markdown: HTMLToMarkdown,
+    *,
+    card_flags: dict[str, int] | None = None,
 ) -> Note:
     """Convert an Anki note into a Markdown-domain note."""
     fields = {}
@@ -85,6 +88,7 @@ def _from_html(
         note_type=anki_note.note_type,
         fields=fields,
         tags=anki_note.tags,
+        card_flags=card_flags,
     )
 
 
@@ -111,6 +115,7 @@ def _resolve_deck_notes(
     pending_note_mappings: list[tuple[str, int]],
     note_export_fingerprints_by_note_key: dict[str, tuple[str, str]],
     pending_export_fingerprints: list[tuple[str, str, str]],
+    anki_cards: dict[int, dict[str, Any]],
     local_notes_by_note_key: dict[str, Note],
     local_notes_by_content: dict[str, Note],
     exclude_leech: bool = False,
@@ -133,11 +138,6 @@ def _resolve_deck_notes(
     for anki_note in anki_notes:
         note_key = note_keys_by_id.get(anki_note.note_id)
         embedded_note_key = anki_note.fields.get(ANKIOPS_KEY_FIELD.name, "").strip()
-        observed_anki_hash = note_fingerprint(
-            anki_note.note_type,
-            anki_note.fields,
-            tags=anki_note.tags,
-        )
 
         # Stale note_id->note_key mapping: prefer embedded note_key from Anki note.
         if note_key and embedded_note_key and note_key != embedded_note_key:
@@ -147,21 +147,51 @@ def _resolve_deck_notes(
             _queue_note_mapping(embedded_note_key, anki_note.note_id)
             note_key = embedded_note_key
 
+        cfg = config_by_name.get(anki_note.note_type)
+        if not cfg:
+            errors.append(
+                f"Unknown note type {anki_note.note_type} for note {anki_note.note_id}"
+            )
+            continue
+
         local_match = local_notes_by_note_key.get(note_key) if note_key else None
-        if note_key and local_match:
-            if local_match.note_type != anki_note.note_type:
-                errors.append(
-                    _format_pending_note_type_conversion_error(
-                        note_key=note_key,
-                        markdown_note_type=local_match.note_type,
-                        anki_note_type=anki_note.note_type,
-                    )
+        if note_key and local_match and local_match.note_type != anki_note.note_type:
+            errors.append(
+                _format_pending_note_type_conversion_error(
+                    note_key=note_key,
+                    markdown_note_type=local_match.note_type,
+                    anki_note_type=anki_note.note_type,
                 )
-                continue
+            )
+            continue
+
+        try:
+            _card_flags_by_ordinal, observed_card_flags = anki_card_flags_by_ordinal(
+                anki_note, cfg, anki_cards
+            )
+        except ValueError as error:
+            errors.append(
+                f"Failed to read card flags for note_id {anki_note.note_id}: {error}"
+            )
+            continue
+
+        manage_card_flags = any(observed_card_flags.values()) or (
+            local_match is not None and local_match.card_flags is not None
+        )
+        card_flags_for_markdown = observed_card_flags if manage_card_flags else None
+        observed_anki_hash = note_fingerprint(
+            anki_note.note_type,
+            anki_note.fields,
+            tags=anki_note.tags,
+            card_flags=card_flags_for_markdown,
+        )
+
+        if note_key and local_match:
             local_md_hash = note_fingerprint(
                 local_match.note_type,
                 local_match.fields,
                 tags=local_match.tags,
+                card_flags=local_match.card_flags,
             )
             cached = note_export_fingerprints_by_note_key.get(note_key)
             if cached == (local_md_hash, observed_anki_hash):
@@ -172,23 +202,29 @@ def _resolve_deck_notes(
                 _queue_export_fingerprint(note_key, local_md_hash, observed_anki_hash)
                 continue
 
-        cfg = config_by_name.get(anki_note.note_type)
-        if not cfg:
-            errors.append(
-                f"Unknown note type {anki_note.note_type} for note {anki_note.note_id}"
-            )
-            continue
-
-        domain_note = _from_html(anki_note, cfg, html_to_markdown)
+        domain_note = _from_html(
+            anki_note,
+            cfg,
+            html_to_markdown,
+            card_flags=card_flags_for_markdown,
+        )
         if exclude_leech:
             domain_note.tags = exclude_leech_tags(domain_note.tags)
 
+        local_content_match = local_notes_by_content.get(domain_note.first_field_line())
+        if local_content_match and local_content_match.card_flags is not None:
+            domain_note.card_flags = observed_card_flags
+            observed_anki_hash = note_fingerprint(
+                anki_note.note_type,
+                anki_note.fields,
+                tags=anki_note.tags,
+                card_flags=observed_card_flags,
+            )
+
         if not note_key:
             # Match by content when no mapped/embedded note_key exists.
-            first_line = domain_note.first_field_line()
-            match = local_notes_by_content.get(first_line)
-            if match and match.note_key:
-                note_key = match.note_key
+            if local_content_match and local_content_match.note_key:
+                note_key = local_content_match.note_key
                 _queue_note_mapping(note_key, anki_note.note_id)
             else:
                 note_key = state.generate_note_key()
@@ -196,10 +232,19 @@ def _resolve_deck_notes(
 
         domain_note.note_key = note_key
         local_match = local_notes_by_note_key.get(note_key)
+        if local_match and local_match.card_flags is not None:
+            domain_note.card_flags = observed_card_flags
+            observed_anki_hash = note_fingerprint(
+                anki_note.note_type,
+                anki_note.fields,
+                tags=anki_note.tags,
+                card_flags=observed_card_flags,
+            )
         if (
             local_match
             and local_match.fields == domain_note.fields
             and local_match.tags == domain_note.tags
+            and local_match.card_flags == domain_note.card_flags
         ):
             result.add_change(
                 Change(ChangeType.SKIP, anki_note.note_id, domain_note.identifier)
@@ -209,6 +254,7 @@ def _resolve_deck_notes(
                 local_match.note_type,
                 local_match.fields,
                 tags=local_match.tags,
+                card_flags=local_match.card_flags,
             )
             _queue_export_fingerprint(note_key, md_hash, observed_anki_hash)
             continue
@@ -245,6 +291,7 @@ def _resolve_deck_notes(
             domain_note.note_type,
             domain_note.fields,
             tags=domain_note.tags,
+            card_flags=domain_note.card_flags,
         )
         _queue_export_fingerprint(note_key, md_hash, observed_anki_hash)
 
@@ -399,8 +446,15 @@ def _sync_deck(
     pending_note_mappings: list[tuple[str, int]],
     note_export_fingerprints_by_note_key: dict[str, tuple[str, str]],
     pending_export_fingerprints: list[tuple[str, str, str]],
+    anki_cards: dict[int, dict[str, Any]] | None = None,
     exclude_leech: bool = False,
 ) -> SyncReport:
+    if anki_cards is None:
+        anki_cards = {
+            card_id: {"ord": ordinal, "flags": 0}
+            for anki_note in anki_notes
+            for ordinal, card_id in enumerate(anki_note.card_ids)
+        }
     result = SyncReport.for_notes(
         name=deck_name,
         file_path=existing_file.file_path if existing_file else None,
@@ -433,6 +487,7 @@ def _sync_deck(
         pending_note_mappings=pending_note_mappings,
         note_export_fingerprints_by_note_key=note_export_fingerprints_by_note_key,
         pending_export_fingerprints=pending_export_fingerprints,
+        anki_cards=anki_cards,
         local_notes_by_note_key=local_notes_by_note_key,
         local_notes_by_content=local_notes_by_content,
         exclude_leech=exclude_leech,
@@ -645,6 +700,7 @@ def sync_collection_from_anki(
                 pending_note_mappings,
                 note_export_fingerprints_by_note_key,
                 pending_export_fingerprints,
+                anki_cards,
                 exclude_leech=target_source.is_collab,
             )
             state.upsert_deck(

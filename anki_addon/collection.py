@@ -105,6 +105,8 @@ def cards_info_action(col: Any, params: dict[str, Any]) -> list[dict[str, Any]]:
                 "note": note_id,
                 "deckName": deck_names[deck_id],
                 "modelName": note_types[note_id],
+                "ord": _card_ordinal(card),
+                "flags": _flag(card),
             }
         )
     return results
@@ -134,6 +136,81 @@ def delete_decks_action(col: Any, params: dict[str, Any]) -> None:
             decks.rem(deck_id, cardsToo=True)
         return None
     raise AnkiOpsConnectActionError("Cannot delete Anki decks.")
+
+
+def set_card_flags_action(col: Any, params: dict[str, Any]) -> dict[str, int]:
+    """Set flags by note ID + card ordinal after note/card generation changes."""
+    raw_updates = params.get("updates") or []
+    updates: dict[tuple[int, int], int] = {}
+    for update in raw_updates:
+        if not isinstance(update, dict):
+            raise AnkiOpsConnectActionError("Each card flag update must be an object.")
+        note_id = update.get("noteId")
+        ordinal = update.get("ord")
+        flag = update.get("flag")
+        if (
+            isinstance(note_id, bool)
+            or not isinstance(note_id, int)
+            or note_id <= 0
+            or isinstance(ordinal, bool)
+            or not isinstance(ordinal, int)
+            or ordinal < 0
+            or isinstance(flag, bool)
+            or not isinstance(flag, int)
+            or not 0 <= flag <= 7
+        ):
+            raise AnkiOpsConnectActionError(
+                "Card flag updates require positive noteId, non-negative ord, "
+                "and flag from 0 to 7."
+            )
+        key = (note_id, ordinal)
+        if key in updates:
+            raise AnkiOpsConnectActionError(
+                f"Duplicate card flag update for note {note_id}, ordinal {ordinal}."
+            )
+        updates[key] = flag
+
+    if not updates:
+        return {"updated": 0, "missing": 0}
+
+    note_ids = sorted({note_id for note_id, _ordinal in updates})
+    card_ids_by_note_ordinal: dict[tuple[int, int], int] = {}
+    for start in range(0, len(note_ids), 500):
+        note_id_batch = note_ids[start : start + 500]
+        placeholders = ",".join("?" for _ in note_id_batch)
+        rows = col.db.all(
+            f"select id, nid, ord from cards where nid in ({placeholders})",
+            *note_id_batch,
+        )
+        card_ids_by_note_ordinal.update(
+            {
+                (int(note_id), int(ordinal)): int(card_id)
+                for card_id, note_id, ordinal in rows
+            }
+        )
+    card_ids_by_flag: dict[int, list[int]] = {}
+    missing = 0
+    for key, flag in updates.items():
+        card_id = card_ids_by_note_ordinal.get(key)
+        if card_id is None:
+            # Cards whose template/cloze requirement is not currently met do
+            # not exist yet; a later sync will apply the flag if generated.
+            missing += 1
+            continue
+        card_ids_by_flag.setdefault(flag, []).append(card_id)
+
+    setter = getattr(col, "set_user_flag_for_cards", None)
+    if not callable(setter):
+        raise AnkiOpsConnectActionError(
+            "This Anki version does not expose the safe card-flag operation."
+        )
+    for flag, card_ids in sorted(card_ids_by_flag.items()):
+        setter(flag, card_ids)
+
+    return {
+        "updated": sum(len(card_ids) for card_ids in card_ids_by_flag.values()),
+        "missing": missing,
+    }
 
 
 def change_deck_action(col: Any, params: dict[str, Any]) -> None:
@@ -294,6 +371,17 @@ def _card_note_id(card: Any) -> int:
 def _card_deck_id(card: Any) -> int:
     # pi-lens-ignore: unchecked-throwing-call-python
     return int(getattr(card, "did", getattr(card, "deck_id", 0)))
+
+
+def _card_ordinal(card: Any) -> int:
+    # pi-lens-ignore: unchecked-throwing-call-python
+    return int(getattr(card, "ord", 0))
+
+
+def _flag(card: Any) -> int:
+    # Only the low three bits are the user-visible Anki flag color.
+    # pi-lens-ignore: unchecked-throwing-call-python
+    return int(getattr(card, "flags", 0)) & 0b111
 
 
 def _deck_name(col: Any, deck_id: int) -> str:
