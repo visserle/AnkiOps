@@ -21,7 +21,7 @@ LLM tasks read notes from your Markdown decks and write selected fields or tags 
 
 ```yaml
 # fix-grammar.yaml
-model: gpt-5.4-mini
+model: gpt-6-luna
 system_prompt:
   file: _system_prompt.md
 user_prompt: |
@@ -109,7 +109,7 @@ ankiops llm translate --deck "Deck1::Subdeck1" --run
 Override the task's model with `--model`:
 
 ```bash
-ankiops llm review --model gpt-5.4 --run
+ankiops llm review --model gpt-6.3-astra --run
 ```
 
 Inspect a completed or failed job with:
@@ -132,11 +132,11 @@ ankiops llm --job 12
 
 A sample entry for `_models.yaml`:
 ```yaml
-- model: gpt-5.6-luna
-  model_id: gpt-5.6-luna
+- model: gpt-6-luna
+  model_id: gpt-6-luna
   base_url: https://api.openai.com/v1
   api_key: $OPENAI_API_KEY
   concurrency: 8
-  input_usd_per_mtok: 0.2
-  output_usd_per_mtok: 1.2
+  input_usd_per_mtok: 0.1
+  output_usd_per_mtok: 0.5
 ```
