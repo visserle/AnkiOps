@@ -17,8 +17,6 @@ from ankiops.note_types import (
 )
 from ankiops.notes import Note, normalize_card_flags, normalize_tags
 
-NOTE_SEPARATOR = "\n\n---\n\n"
-
 NOTE_KEY_COMMENT_RE = re.compile(r"^\s*<!--\s*note_key:\s*([a-zA-Z0-9-]+)\s*-->\s*$")
 NOTE_TYPE_COMMENT_RE = re.compile(r"^\s*<!--\s*note_type:\s*(.*?)\s*-->\s*$")
 TAGS_COMMENT_RE = re.compile(r"^\s*<!--\s*tags:\s*(.*?)\s*-->\s*$")
@@ -26,6 +24,13 @@ FLAGS_COMMENT_RE = re.compile(r"^\s*<!--\s*flags:\s*(.*?)\s*-->\s*$")
 CODE_FENCE_RE = re.compile(r"^(```|~~~)")
 FIELD_LABEL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 FIELD_LABEL_CANDIDATE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*:)(?:\s|$)")
+NOTE_SEPARATOR = "\n\n---\n\n"
+NOTE_SEPARATOR_RE = re.compile(r"\n(?:[ \t]*\n)+[ \t]*---[ \t]*\n(?:[ \t]*\n)+")
+
+
+def split_note_blocks(raw_content: str) -> list[str]:
+    """Split deck text on note separators, tolerating surrounding whitespace."""
+    return NOTE_SEPARATOR_RE.split(raw_content)
 
 
 @dataclass
@@ -137,18 +142,19 @@ def read_deck_file(
     config_by_name = {config.name: config for config in note_types}
     label_to_field = build_label_to_field_map(note_types)
     display_path = _display_parse_error_path(file_path, context_root=context_root)
-    separator_newlines = NOTE_SEPARATOR.count("\n")
     block_start = 0
     block_start_line = 1
 
     while True:
-        separator_index = raw_content.find(NOTE_SEPARATOR, block_start)
-        if separator_index == -1:
+        separator_match = NOTE_SEPARATOR_RE.search(raw_content, block_start)
+        if separator_match is None:
             block = raw_content[block_start:]
             next_block_start = -1
+            separator_newlines = 0
         else:
-            block = raw_content[block_start:separator_index]
-            next_block_start = separator_index + len(NOTE_SEPARATOR)
+            block = raw_content[block_start : separator_match.start()]
+            next_block_start = separator_match.end()
+            separator_newlines = separator_match.group().count("\n")
 
         stripped_block = block.strip()
         if not stripped_block or not stripped_block.replace("-", ""):

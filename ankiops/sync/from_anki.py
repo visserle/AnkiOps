@@ -15,12 +15,12 @@ from ankiops.deck_sources import DeckSource
 from ankiops.html_to_markdown import HTMLToMarkdown
 from ankiops.interchange import ParsedSource
 from ankiops.markdown import (
-    NOTE_SEPARATOR,
     DeckFile,
     format_note_type_comment,
     is_code_fence_line,
     is_note_type_comment,
     render_notes_to_markdown,
+    split_note_blocks,
     write_deck_file,
 )
 from ankiops.note_types import ANKIOPS_KEY_FIELD, NoteType
@@ -387,7 +387,7 @@ def _can_skip_markdown_rebuild(
 
 
 def _has_current_note_type_metadata(fs: DeckFile, notes: list[Note]) -> bool:
-    blocks = fs.raw_content.split(NOTE_SEPARATOR)
+    blocks = split_note_blocks(fs.raw_content)
     note_idx = 0
     for block in blocks:
         stripped_block = block.strip()

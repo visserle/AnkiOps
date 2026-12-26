@@ -23,6 +23,7 @@ from ankiops.markdown import (
     parse_flags_comment,
     parse_note_key_comment,
     parse_tags_comment,
+    split_note_blocks,
     write_deck_file,
 )
 from ankiops.markdown_to_html import MarkdownToHTML
@@ -176,7 +177,7 @@ def flush_deck_metadata_writes(writes: list[PendingDeckWrite]) -> None:
         note_key_by_note = {
             id(note): note_key for note, note_key in pending_write.note_key_assignments
         }
-        blocks = pending_write.file_state.raw_content.split(NOTE_SEPARATOR)
+        blocks = split_note_blocks(pending_write.file_state.raw_content)
         out_blocks: list[str] = []
         note_idx = 0
         changed = False

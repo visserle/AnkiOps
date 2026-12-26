@@ -67,6 +67,29 @@ def test_imp_fresh_create_001_creates_note_and_writes_key(world: Any) -> None:
         assert db.resolve_note_ids([note_keys[0]]).get(note_keys[0]) == note_id
 
 
+def test_imp_fresh_create_accepts_whitespace_around_note_separator(
+    world: Any,
+) -> None:
+    world.write_deck(
+        "WhitespaceSeparator",
+        "Q: First question\nA: First answer\n\n"
+        "     \n---  \n            \n\n"
+        "Q: Second question\nA: Second answer",
+    )
+
+    with world.db_session() as db:
+        result = world.sync_import(db)
+
+        assert_summary(
+            result.summary, created=2, updated=0, moved=0, deleted=0, errors=0
+        )
+        questions = {
+            note["fields"]["Question"]["value"]
+            for note in world.mock_anki.notes.values()
+        }
+        assert questions == {"First question", "Second question"}
+
+
 def test_imp_fresh_create_002_creates_note_with_tags(world: Any) -> None:
     """Import should create Anki notes with Markdown tags."""
     world.write_qa_deck(
