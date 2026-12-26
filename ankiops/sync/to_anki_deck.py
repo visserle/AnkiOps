@@ -206,7 +206,7 @@ def flush_deck_metadata_writes(writes: list[PendingDeckWrite]) -> None:
                 f"{pending_write.file_state.file_path.name}"
             )
 
-        if changed:
+        if changed or pending_write.file_state.has_noncanonical_note_separators:
             write_deck_file(
                 pending_write.file_state.file_path,
                 NOTE_SEPARATOR.join(out_blocks),

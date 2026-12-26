@@ -25,12 +25,20 @@ CODE_FENCE_RE = re.compile(r"^(```|~~~)")
 FIELD_LABEL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 FIELD_LABEL_CANDIDATE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*:)(?:\s|$)")
 NOTE_SEPARATOR = "\n\n---\n\n"
-NOTE_SEPARATOR_RE = re.compile(r"\n(?:[ \t]*\n)+[ \t]*---[ \t]*\n(?:[ \t]*\n)+")
+NOTE_SEPARATOR_RE = re.compile(
+    r"\n(?:[ \t]*\n)+[ \t]*---[ \t]*"
+    r"(?:\n[ \t]*\n)+(?:[ \t]*---[ \t]*(?:\n[ \t]*\n)+)*"
+)
 
 
 def split_note_blocks(raw_content: str) -> list[str]:
     """Split deck text on note separators, tolerating surrounding whitespace."""
     return NOTE_SEPARATOR_RE.split(raw_content)
+
+
+def normalize_note_separators(raw_content: str) -> str:
+    """Replace recognized note separators with the canonical separator."""
+    return NOTE_SEPARATOR.join(split_note_blocks(raw_content))
 
 
 @dataclass
@@ -40,6 +48,7 @@ class DeckFile:
     file_path: Path
     raw_content: str
     notes: list[Note]
+    has_noncanonical_note_separators: bool = False
 
 
 def format_note_key_comment(note_key: str) -> str:
@@ -144,6 +153,7 @@ def read_deck_file(
     display_path = _display_parse_error_path(file_path, context_root=context_root)
     block_start = 0
     block_start_line = 1
+    has_noncanonical_note_separators = False
 
     while True:
         separator_match = NOTE_SEPARATOR_RE.search(raw_content, block_start)
@@ -154,7 +164,9 @@ def read_deck_file(
         else:
             block = raw_content[block_start : separator_match.start()]
             next_block_start = separator_match.end()
-            separator_newlines = separator_match.group().count("\n")
+            separator_text = separator_match.group()
+            has_noncanonical_note_separators |= separator_text != NOTE_SEPARATOR
+            separator_newlines = separator_text.count("\n")
 
         stripped_block = block.strip()
         if not stripped_block or not stripped_block.replace("-", ""):
@@ -356,6 +368,7 @@ def read_deck_file(
         file_path=file_path,
         raw_content=raw_content,
         notes=parsed_notes,
+        has_noncanonical_note_separators=has_noncanonical_note_separators,
     )
 
 

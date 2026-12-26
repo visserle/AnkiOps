@@ -19,6 +19,7 @@ from ankiops.markdown import (
     format_note_type_comment,
     is_code_fence_line,
     is_note_type_comment,
+    normalize_note_separators,
     render_notes_to_markdown,
     split_note_blocks,
     write_deck_file,
@@ -498,6 +499,10 @@ def _sync_deck(
         result=result,
         resolve_errors=resolve_errors,
     ):
+        if fs.has_noncanonical_note_separators:
+            normalized = normalize_note_separators(fs.raw_content)
+            if normalized != fs.raw_content:
+                write_deck_file(file_path, normalized)
         result.order_changes(order=_SYNC_ORDER)
         return result
 

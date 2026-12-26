@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from ankiops.collection import ANKIOPS_DB
+from ankiops.markdown import NOTE_SEPARATOR
 from ankiops.notes import note_fingerprint
 from tests.support.assertions import assert_summary
 
@@ -34,6 +35,51 @@ def test_rt_fresh_create_001_import_export_import_is_idempotent(world: Any) -> N
         keys = world.extract_note_keys("RoundTripFresh")
         assert len(keys) == 1
         assert len(world.mock_anki.notes) == 1
+
+
+def test_rt_noop_sync_normalizes_extra_separator_whitespace(world: Any) -> None:
+    world.write_qa_deck(
+        "RoundTripSeparator",
+        [("Separator Q1", "A1", None), ("Separator Q2", "A2", None)],
+    )
+
+    with world.db_session() as db:
+        world.sync_import(db)
+        canonical = world.read_deck("RoundTripSeparator")
+        noncanonical = canonical.replace(NOTE_SEPARATOR, "\n" * 10 + "---" + "\n" * 10)
+        world.write_raw_deck("RoundTripSeparator", noncanonical)
+
+        import_result = world.sync_import(db)
+        assert_summary(
+            import_result.summary, created=0, updated=0, moved=0, deleted=0, errors=0
+        )
+        assert world.read_deck("RoundTripSeparator") == canonical
+
+        world.write_raw_deck("RoundTripSeparator", noncanonical)
+        export_result = world.sync_export(db)
+        assert_summary(
+            export_result.summary, created=0, updated=0, moved=0, deleted=0, errors=0
+        )
+        assert world.read_deck("RoundTripSeparator") == canonical
+
+
+def test_rt_noop_sync_collapses_repeated_note_separators(world: Any) -> None:
+    world.write_qa_deck(
+        "RepeatedSeparator",
+        [("Repeated Q1", "A1", None), ("Repeated Q2", "A2", None)],
+    )
+
+    with world.db_session() as db:
+        world.sync_import(db)
+        canonical = world.read_deck("RepeatedSeparator")
+        repeated = canonical.replace(NOTE_SEPARATOR, NOTE_SEPARATOR * 2)
+        world.write_raw_deck("RepeatedSeparator", repeated)
+
+        result = world.sync_import(db)
+        assert_summary(
+            result.summary, created=0, updated=0, moved=0, deleted=0, errors=0
+        )
+        assert world.read_deck("RepeatedSeparator") == canonical
 
 
 def test_rt_run_update_001_anki_change_then_export_then_import_noops(
