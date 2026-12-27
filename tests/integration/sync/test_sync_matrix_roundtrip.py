@@ -81,6 +81,32 @@ def test_rt_noop_sync_collapses_repeated_note_separators(world: Any) -> None:
         )
         assert world.read_deck("RepeatedSeparator") == canonical
 
+        close_repeated = canonical.replace(NOTE_SEPARATOR, "\n\n---\n\n     \n---\n\n")
+        world.write_raw_deck("RepeatedSeparator", close_repeated)
+        close_result = world.sync_import(db)
+        assert_summary(
+            close_result.summary,
+            created=0,
+            updated=0,
+            moved=0,
+            deleted=0,
+            errors=0,
+        )
+        assert world.read_deck("RepeatedSeparator") == canonical
+
+        trailing = canonical + NOTE_SEPARATOR * 2
+        world.write_raw_deck("RepeatedSeparator", trailing)
+        trailing_result = world.sync_import(db)
+        assert_summary(
+            trailing_result.summary,
+            created=0,
+            updated=0,
+            moved=0,
+            deleted=0,
+            errors=0,
+        )
+        assert world.read_deck("RepeatedSeparator") == canonical
+
 
 def test_rt_run_update_001_anki_change_then_export_then_import_noops(
     world: Any,

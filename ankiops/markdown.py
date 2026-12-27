@@ -25,10 +25,7 @@ CODE_FENCE_RE = re.compile(r"^(```|~~~)")
 FIELD_LABEL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 FIELD_LABEL_CANDIDATE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*:)(?:\s|$)")
 NOTE_SEPARATOR = "\n\n---\n\n"
-NOTE_SEPARATOR_RE = re.compile(
-    r"\n(?:[ \t]*\n)+[ \t]*---[ \t]*"
-    r"(?:\n[ \t]*\n)+(?:[ \t]*---[ \t]*(?:\n[ \t]*\n)+)*"
-)
+NOTE_SEPARATOR_RE = re.compile(r"\n(?:[ \t]*\n)+[ \t]*---[ \t]*\n(?:[ \t]*\n)+")
 
 
 def split_note_blocks(raw_content: str) -> list[str]:
@@ -37,8 +34,34 @@ def split_note_blocks(raw_content: str) -> list[str]:
 
 
 def normalize_note_separators(raw_content: str) -> str:
-    """Replace recognized note separators with the canonical separator."""
-    return NOTE_SEPARATOR.join(split_note_blocks(raw_content))
+    """Replace recognized separators and discard orphan separators."""
+    blocks = []
+    for block in split_note_blocks(raw_content):
+        block = _strip_leading_separator_run(block)
+        if not _is_empty_or_separator_block(block):
+            blocks.append(block)
+    return NOTE_SEPARATOR.join(blocks)
+
+
+def _strip_leading_separator_run(block: str) -> str:
+    lines = block.splitlines(keepends=True)
+    index = 0
+    while index < len(lines) and not lines[index].strip():
+        index += 1
+    if index == len(lines) or lines[index].strip() != "---":
+        return block
+
+    while index < len(lines):
+        if not lines[index].strip() or lines[index].strip() == "---":
+            index += 1
+        else:
+            break
+    return "".join(lines[index:])
+
+
+def _is_empty_or_separator_block(block: str) -> bool:
+    stripped = block.strip()
+    return not stripped or not stripped.replace("-", "")
 
 
 @dataclass
@@ -169,7 +192,13 @@ def read_deck_file(
             separator_newlines = separator_text.count("\n")
 
         stripped_block = block.strip()
+        if stripped_block.startswith("---"):
+            first_line = stripped_block.partition("\n")[0].strip()
+            if first_line == "---":
+                has_noncanonical_note_separators = True
         if not stripped_block or not stripped_block.replace("-", ""):
+            if stripped_block:
+                has_noncanonical_note_separators = True
             if next_block_start == -1:
                 break
             block_start_line += block.count("\n") + separator_newlines

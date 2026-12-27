@@ -20,6 +20,7 @@ from ankiops.markdown import (
     format_note_type_comment,
     is_code_fence_line,
     is_note_type_comment,
+    normalize_note_separators,
     parse_flags_comment,
     parse_note_key_comment,
     parse_tags_comment,
@@ -207,10 +208,10 @@ def flush_deck_metadata_writes(writes: list[PendingDeckWrite]) -> None:
             )
 
         if changed or pending_write.file_state.has_noncanonical_note_separators:
-            write_deck_file(
-                pending_write.file_state.file_path,
-                NOTE_SEPARATOR.join(out_blocks),
-            )
+            content = NOTE_SEPARATOR.join(out_blocks)
+            if pending_write.file_state.has_noncanonical_note_separators:
+                content = normalize_note_separators(content)
+            write_deck_file(pending_write.file_state.file_path, content)
 
 
 def _to_html(note: Note, config: NoteType, converter: MarkdownToHTML) -> dict[str, str]:
