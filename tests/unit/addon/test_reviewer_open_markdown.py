@@ -43,12 +43,21 @@ def _load_module(monkeypatch: Any) -> Any:
         def setWhatsThis(self: Any, text: str) -> None:
             self.whats_this = text
 
+    class _Url:
+        def __init__(self: Any, value: str) -> None:
+            self.value = value
+
+        def toString(self: Any) -> str:
+            return self.value
+
     class _Qt:
         class ShortcutContext:
             WidgetWithChildrenShortcut = object()
 
+    qt.QDesktopServices = SimpleNamespace(openUrl=lambda _url: True)
     qt.QKeySequence = _KeySequence
     qt.QShortcut = _Shortcut
+    qt.QUrl = _Url
     qt.Qt = _Qt
     utils.tooltip = lambda _message: None
 
@@ -138,29 +147,15 @@ def test_find_markdown_location_rejects_duplicate_note_keys(
         module.find_markdown_location(tmp_path, "note-abc")
 
 
-def test_vscode_command_uses_goto_and_reuses_window(
+def test_vscode_url_encodes_path_and_line(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
-    monkeypatch.setattr(module.shutil, "which", lambda command: "/bin/code")
     location = module.MarkdownLocation(tmp_path / "Deck with spaces.md", 12)
 
-    assert module._vscode_command(location) == [
-        "/bin/code",
-        "--reuse-window",
-        "--goto",
-        f"{location.path}:12",
-    ]
-
-
-def test_vscode_command_returns_none_when_cli_is_unavailable(
-    monkeypatch: Any, tmp_path: Path
-) -> None:
-    module = _load_module(monkeypatch)
-    monkeypatch.setattr(module.shutil, "which", lambda _command: None)
-    location = module.MarkdownLocation(tmp_path / "Deck.md", 3)
-
-    assert module._vscode_command(location) is None
+    assert module._vscode_url(location).toString() == (
+        f"vscode://file/{location.path.as_posix().replace(' ', '%20')}:12:1"
+    )
 
 
 def test_shortcut_is_scoped_to_reviewer_and_installed_once(
@@ -185,7 +180,7 @@ def test_shortcut_is_scoped_to_reviewer_and_installed_once(
     assert shortcut.whats_this == "Open this AnkiOps note in VS Code"
 
 
-def test_open_reviewed_card_reports_missing_vscode_cli(
+def test_open_reviewed_card_reports_vscode_handler_failure(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
@@ -194,19 +189,21 @@ def test_open_reviewed_card_reports_missing_vscode_cli(
     )
     messages: list[str] = []
     monkeypatch.setattr(module, "tooltip", messages.append)
-    monkeypatch.setattr(module.shutil, "which", lambda _command: None)
+    monkeypatch.setattr(
+        module.QDesktopServices, "openUrl", lambda _url: False
+    )
     card = SimpleNamespace(note=lambda: {"AnkiOps Key": "note-abc"})
     mw = SimpleNamespace(reviewer=SimpleNamespace(card=card))
 
     module.open_reviewed_card(mw, lambda: tmp_path)
 
     assert messages == [
-        "VS Code's `code` command is not available in Anki's PATH. "
-        "Add it to PATH and restart Anki."
+        "Could not open VS Code. Make sure the `vscode://` URL handler "
+        "is registered."
     ]
 
 
-def test_open_reviewed_card_reads_key_from_note_and_launches_vscode(
+def test_open_reviewed_card_reads_key_from_note_and_opens_vscode_uri(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
@@ -214,12 +211,11 @@ def test_open_reviewed_card_reads_key_from_note_and_launches_vscode(
     deck_file.write_text(
         "<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8"
     )
-    launched: list[tuple[list[str], dict[str, Any]]] = []
-    monkeypatch.setattr(module.shutil, "which", lambda command: "/bin/code")
+    opened_urls: list[str] = []
     monkeypatch.setattr(
-        module.subprocess,
-        "Popen",
-        lambda command, **kwargs: launched.append((command, kwargs)),
+        module.QDesktopServices,
+        "openUrl",
+        lambda url: opened_urls.append(url.toString()) or True,
     )
     note = {"AnkiOps Key": "note-abc"}
     card = SimpleNamespace(nid=42, note=lambda: note)
@@ -227,9 +223,4 @@ def test_open_reviewed_card_reads_key_from_note_and_launches_vscode(
 
     module.open_reviewed_card(mw, lambda: tmp_path)
 
-    assert launched == [
-        (
-            ["/bin/code", "--reuse-window", "--goto", f"{deck_file}:1"],
-            {"cwd": str(tmp_path)},
-        )
-    ]
+    assert opened_urls == [f"vscode://file/{deck_file.as_posix()}:1:1"]

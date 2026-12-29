@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from aqt import gui_hooks
-from aqt.qt import QKeySequence, QShortcut, Qt
+from aqt.qt import QDesktopServices, QKeySequence, QShortcut, Qt, QUrl
 from aqt.utils import tooltip
 
 from .protocol import ANKIOPS_KEY_FIELD_NAME
@@ -111,11 +110,9 @@ def find_markdown_location(
     return matches[0] if matches else None
 
 
-def _vscode_command(location: MarkdownLocation) -> list[str] | None:
-    code = shutil.which("code")
-    if code is None:
-        return None
-    return [code, "--reuse-window", "--goto", f"{location.path}:{location.line}"]
+def _vscode_url(location: MarkdownLocation) -> QUrl:
+    path = quote(location.path.as_posix(), safe="/:")
+    return QUrl(f"vscode://file/{path}:{location.line}:1")
 
 
 def open_reviewed_card(
@@ -157,18 +154,11 @@ def open_reviewed_card(
         )
         return
 
-    command = _vscode_command(location)
-    if command is None:
+    if not QDesktopServices.openUrl(_vscode_url(location)):
         tooltip(
-            "VS Code's `code` command is not available in Anki's PATH. "
-            "Add it to PATH and restart Anki."
+            "Could not open VS Code. Make sure the `vscode://` URL handler "
+            "is registered."
         )
-        return
-
-    try:
-        subprocess.Popen(command, cwd=str(collection_root))
-    except OSError as error:
-        tooltip(f"Could not open VS Code: {error}")
 
 
 def add_reviewer_open_markdown_shortcut(

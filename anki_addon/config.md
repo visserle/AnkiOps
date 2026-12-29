@@ -13,12 +13,12 @@ selected text in `<mark>` tags. During review, press **Cmd+O** on macOS
 2. Initialize a collection somewhere: `cd /path/to/collection && ankiops init`
 3. Set the options below.
 
-The reviewer shortcut requires VS Code's `code` command to be available in the
-`PATH` seen by Anki. See the
-[VS Code CLI setup instructions](https://code.visualstudio.com/docs/configure/command-line).
-On macOS, install the `code` command from VS Code's Command Palette, then restart
-Anki. If the command is unavailable, the shortcut shows an Anki tooltip instead
-of trying another launcher.
+The reviewer shortcut uses VS Code's documented `vscode://file` URL handler to
+open the note at its Markdown line, so the `code` command does not need to be in
+Anki's `PATH`. See the [VS Code URL instructions](https://code.visualstudio.com/docs/configure/command-line#_opening-vs-code-with-urls).
+VS Code must be installed with its URL handler registered in the operating
+system. If the operating system rejects the request, the shortcut shows an Anki
+tooltip instead of trying another launcher.
 
 ## Options
 
