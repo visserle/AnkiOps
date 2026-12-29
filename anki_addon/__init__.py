@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import Any
 
 
 def _setup() -> None:
-    aqt: Any = import_module("aqt")
-    gui_hooks = aqt.gui_hooks
-    mw = aqt.mw
+    from aqt import gui_hooks, mw
 
     from .highlights import add_highlight_shortcut
     from .host import AnkiOpsConnectHost
     from .reviewer_highlight import add_reviewer_highlight_shortcut
+    from .reviewer_open_markdown import add_reviewer_open_markdown_shortcut
     from .toolbar import AnkiOpsCommandRunner, add_toolbar_links
 
     toolbar_runner = AnkiOpsCommandRunner(mw=mw, addon_module_name=__name__)
@@ -36,6 +34,10 @@ def _setup() -> None:
         start_ankiops_connect()
 
     add_reviewer_highlight_shortcut()
+    add_reviewer_open_markdown_shortcut(
+        mw=mw,
+        get_collection_dir=toolbar_runner.collection_dir,
+    )
 
 
 try:

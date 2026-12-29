@@ -164,7 +164,7 @@ def test_collection_dir_accepts_single_path_string(
         profile_name="Default",
     )
 
-    assert runner._collection_dir() == collection_dir.resolve()
+    assert runner.collection_dir() == collection_dir.resolve()
 
 
 def test_collection_dir_selects_matching_profile_from_path_list(
@@ -182,7 +182,7 @@ def test_collection_dir_selects_matching_profile_from_path_list(
         profile_name="Work",
     )
 
-    assert runner._collection_dir() == work_dir.resolve()
+    assert runner.collection_dir() == work_dir.resolve()
 
 
 def test_collection_dir_rejects_no_profile_match(
@@ -199,7 +199,7 @@ def test_collection_dir_rejects_no_profile_match(
     )
 
     with pytest.raises(ValueError, match="No configured AnkiOps collection"):
-        runner._collection_dir()
+        runner.collection_dir()
 
 
 def test_collection_dir_uses_first_matching_profile_in_list(
@@ -223,7 +223,7 @@ def test_collection_dir_uses_first_matching_profile_in_list(
         profile_name="Work",
     )
 
-    assert runner._collection_dir() == first_dir.resolve()
+    assert runner.collection_dir() == first_dir.resolve()
 
 
 def test_collection_dir_returns_none_when_unconfigured(monkeypatch: Any) -> None:
@@ -234,7 +234,7 @@ def test_collection_dir_returns_none_when_unconfigured(monkeypatch: Any) -> None
         profile_name="Default",
     )
 
-    assert runner._collection_dir() is None
+    assert runner.collection_dir() is None
 
 
 def test_add_toolbar_links_groups_af_and_fa_with_readable_spacing(

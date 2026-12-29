@@ -5,19 +5,11 @@ from __future__ import annotations
 import shutil
 import sqlite3
 import subprocess
-from importlib import import_module
 from pathlib import Path
 from typing import Any, cast
 
-_qt = import_module("aqt.qt")
-QDialog: Any = _qt.QDialog
-QDialogButtonBox: Any = _qt.QDialogButtonBox
-QFontDatabase: Any = _qt.QFontDatabase
-QPlainTextEdit: Any = _qt.QPlainTextEdit
-QVBoxLayout: Any = _qt.QVBoxLayout
-_utils = import_module("aqt.utils")
-showCritical: Any = _utils.showCritical
-tooltip: Any = _utils.tooltip
+from aqt.qt import QDialog, QDialogButtonBox, QFontDatabase, QPlainTextEdit, QVBoxLayout
+from aqt.utils import showCritical, tooltip
 
 _COMPACT_LINK_STYLE = "margin-left:0;margin-right:0;padding-left:3px;padding-right:3px;"
 _COMPACT_GROUP_STYLE = (
@@ -76,7 +68,7 @@ class AnkiOpsCommandRunner:
             return
 
         try:
-            cwd = self._collection_dir()
+            cwd = self.collection_dir()
         except ValueError as error:
             showCritical(str(error))
             return
@@ -141,7 +133,8 @@ class AnkiOpsCommandRunner:
                 return candidate
         return None
 
-    def _collection_dir(self) -> Path | None:
+    def collection_dir(self) -> Path | None:
+        """Resolve the collection linked to the active Anki profile."""
         configured = self._config().get("collection_dir", "")
         if isinstance(configured, str):
             configured = configured.strip()

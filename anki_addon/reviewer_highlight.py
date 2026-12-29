@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-from importlib import import_module
-from typing import Any, Optional
+from typing import Any
 
-_aqt = import_module("aqt")
-gui_hooks: Any = _aqt.gui_hooks
-Reviewer: Any = import_module("aqt.reviewer").Reviewer
-WebContent: Any = import_module("aqt.webview").WebContent
+from aqt import gui_hooks
+from aqt.reviewer import Reviewer
 
 try:
-    MultiCardPreviewer: Any = import_module("aqt.previewer").MultiCardPreviewer
+    from aqt.previewer import MultiCardPreviewer
 except ImportError:  # pragma: no cover - not present on older Anki versions
     MultiCardPreviewer = None
 
@@ -89,7 +86,7 @@ _HIGHLIGHT_SHORTCUT_SCRIPT = """
 """
 
 
-def _on_webview_will_set_content(web_content: Any, context: Optional[Any]) -> None:
+def _on_webview_will_set_content(web_content: Any, context: Any) -> None:
     if isinstance(context, Reviewer):
         web_content.body += _HIGHLIGHT_SHORTCUT_SCRIPT
     elif MultiCardPreviewer is not None and isinstance(context, MultiCardPreviewer):
