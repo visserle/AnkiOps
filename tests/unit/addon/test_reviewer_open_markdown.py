@@ -153,45 +153,14 @@ def test_vscode_command_uses_goto_and_reuses_window(
     ]
 
 
-def test_vscode_cli_finds_app_bundle_when_not_in_path(
+def test_vscode_command_returns_none_when_cli_is_unavailable(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
-    cli_path = (
-        tmp_path
-        / "Applications"
-        / "Visual Studio Code.app"
-        / "Contents"
-        / "Resources"
-        / "app"
-        / "bin"
-        / "code"
-    )
     monkeypatch.setattr(module.shutil, "which", lambda _command: None)
-    monkeypatch.setattr(module.sys, "platform", "darwin")
-    monkeypatch.setattr(
-        module.Path, "home", classmethod(lambda _cls: tmp_path)
-    )
-    monkeypatch.setattr(module.Path, "is_file", lambda path: path == cli_path)
-    monkeypatch.setattr(module.os, "access", lambda path, _mode: path == cli_path)
-
-    assert module._vscode_cli() == str(cli_path)
-
-
-def test_vscode_command_uses_cli_with_goto(
-    monkeypatch: Any, tmp_path: Path
-) -> None:
-    module = _load_module(monkeypatch)
-    code = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
-    monkeypatch.setattr(module, "_vscode_cli", lambda: code)
     location = module.MarkdownLocation(tmp_path / "Deck.md", 3)
 
-    assert module._vscode_command(location) == [
-        code,
-        "--reuse-window",
-        "--goto",
-        f"{location.path}:3",
-    ]
+    assert module._vscode_command(location) is None
 
 
 def test_shortcut_is_scoped_to_reviewer_and_installed_once(
@@ -214,6 +183,27 @@ def test_shortcut_is_scoped_to_reviewer_and_installed_once(
     assert shortcut.context is module.Qt.ShortcutContext.WidgetWithChildrenShortcut
     assert len(module.gui_hooks.reviewer_did_show_question) == 1
     assert shortcut.whats_this == "Open this AnkiOps note in VS Code"
+
+
+def test_open_reviewed_card_reports_missing_vscode_cli(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+    (tmp_path / "Deck.md").write_text(
+        "<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8"
+    )
+    messages: list[str] = []
+    monkeypatch.setattr(module, "tooltip", messages.append)
+    monkeypatch.setattr(module.shutil, "which", lambda _command: None)
+    card = SimpleNamespace(note=lambda: {"AnkiOps Key": "note-abc"})
+    mw = SimpleNamespace(reviewer=SimpleNamespace(card=card))
+
+    module.open_reviewed_card(mw, lambda: tmp_path)
+
+    assert messages == [
+        "VS Code's `code` command is not available in Anki's PATH. "
+        "Add it to PATH and restart Anki."
+    ]
 
 
 def test_open_reviewed_card_reads_key_from_note_and_launches_vscode(

@@ -13,6 +13,13 @@ selected text in `<mark>` tags. During review, press **Cmd+O** on macOS
 2. Initialize a collection somewhere: `cd /path/to/collection && ankiops init`
 3. Set the options below.
 
+The reviewer shortcut requires VS Code's `code` command to be available in the
+`PATH` seen by Anki. See the
+[VS Code CLI setup instructions](https://code.visualstudio.com/docs/configure/command-line).
+On macOS, install the `code` command from VS Code's Command Palette, then restart
+Anki. If the command is unavailable, the shortcut shows an Anki tooltip instead
+of trying another launcher.
+
 ## Options
 
 - **`collection_dir`** — required. Use one absolute path for a single profile, or a list of absolute paths for multiple profiles. Each path must point to an AnkiOps collection directory containing `.ankiops.db`. For a list, the add-on checks paths in order and uses the first directory whose stored profile name matches Anki's active profile. The CLI also checks the profile before syncing. Directory names themselves do not need to match profile names.
