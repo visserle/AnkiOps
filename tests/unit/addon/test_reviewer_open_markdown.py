@@ -153,23 +153,42 @@ def test_vscode_command_uses_goto_and_reuses_window(
     ]
 
 
-def test_vscode_command_falls_back_to_macos_open(
+def test_vscode_cli_finds_app_bundle_when_not_in_path(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
-    monkeypatch.setattr(
-        module.shutil,
-        "which",
-        lambda command: "/usr/bin/open" if command == "open" else None,
+    cli_path = (
+        tmp_path
+        / "Applications"
+        / "Visual Studio Code.app"
+        / "Contents"
+        / "Resources"
+        / "app"
+        / "bin"
+        / "code"
     )
+    monkeypatch.setattr(module.shutil, "which", lambda _command: None)
     monkeypatch.setattr(module.sys, "platform", "darwin")
+    monkeypatch.setattr(
+        module.Path, "home", classmethod(lambda _cls: tmp_path)
+    )
+    monkeypatch.setattr(module.Path, "is_file", lambda path: path == cli_path)
+    monkeypatch.setattr(module.os, "access", lambda path, _mode: path == cli_path)
+
+    assert module._vscode_cli() == str(cli_path)
+
+
+def test_vscode_command_uses_cli_with_goto(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+    code = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+    monkeypatch.setattr(module, "_vscode_cli", lambda: code)
     location = module.MarkdownLocation(tmp_path / "Deck.md", 3)
 
     assert module._vscode_command(location) == [
-        "/usr/bin/open",
-        "-a",
-        "Visual Studio Code",
-        "--args",
+        code,
+        "--reuse-window",
         "--goto",
         f"{location.path}:3",
     ]

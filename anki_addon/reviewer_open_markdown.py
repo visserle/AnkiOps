@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -112,24 +113,27 @@ def find_markdown_location(
     return matches[0] if matches else None
 
 
-def _vscode_command(location: MarkdownLocation) -> list[str] | None:
-    goto_target = f"{location.path}:{location.line}"
+def _vscode_cli() -> str | None:
     code = shutil.which("code")
-    if code:
-        return [code, "--reuse-window", "--goto", goto_target]
+    if code or sys.platform != "darwin":
+        return code
 
-    if sys.platform == "darwin":
-        open_command = shutil.which("open")
-        if open_command:
-            return [
-                open_command,
-                "-a",
-                "Visual Studio Code",
-                "--args",
-                "--goto",
-                goto_target,
-            ]
+    app_dirs = (Path("/Applications"), Path.home() / "Applications")
+    app_names = ("Visual Studio Code.app", "Visual Studio Code - Insiders.app")
+    cli_path = Path("Contents/Resources/app/bin/code")
+    for app_dir in app_dirs:
+        for app_name in app_names:
+            candidate = app_dir / app_name / cli_path
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate)
     return None
+
+
+def _vscode_command(location: MarkdownLocation) -> list[str] | None:
+    code = _vscode_cli()
+    if code is None:
+        return None
+    return [code, "--reuse-window", "--goto", f"{location.path}:{location.line}"]
 
 
 def open_reviewed_card(
@@ -173,7 +177,10 @@ def open_reviewed_card(
 
     command = _vscode_command(location)
     if command is None:
-        tooltip("Could not find VS Code. Install the `code` command in PATH.")
+        tooltip(
+            "Could not find VS Code. Install its `code` command or move the app "
+            "to /Applications."
+        )
         return
 
     try:
