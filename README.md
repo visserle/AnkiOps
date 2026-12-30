@@ -162,7 +162,9 @@ in VS Code.
 
 <img src="toolbar.png" alt="alt text" width="450" />
 
-To install the add-on, download the folder and put it in your Anki add-ons directory.
+To install the add-on, download the folder and put it in your Anki add-ons directory or install it directly from the Anki add-on menu with the code `1291189081`.
+
+https://ankiweb.net/shared/info/1291189081
 
 ### 7 Collaboration
 
