@@ -158,8 +158,7 @@ For basic usage, you can use AnkiOps without the add-on. The add-on enables Anki
 
 The add-on also provides toolbar buttons for `af` and `fa`. During review, press
 **Cmd+O** on macOS (**Ctrl+O** elsewhere) to open the current AnkiOps note block
-in VS Code through its registered `vscode://` URL handler; no `code` command
-in Anki's `PATH` is required.
+in VS Code.
 
 <img src="toolbar.png" alt="alt text" width="450" />
 
