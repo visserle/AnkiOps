@@ -147,6 +147,39 @@ def test_find_markdown_location_rejects_duplicate_note_keys(
         module.find_markdown_location(tmp_path, "note-abc")
 
 
+def test_git_repository_root_returns_nearest_repository(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+    outer_root = tmp_path / "outer"
+    (outer_root / ".git").mkdir(parents=True)
+    inner_root = outer_root / "collab" / "owner" / "repo"
+    inner_root.mkdir(parents=True)
+    (inner_root / ".git").write_text("gitdir: ../.git/modules/repo\n")
+    note = inner_root / "deck" / "Notes.md"
+
+    assert module._git_repository_root(note) == inner_root
+
+
+def test_git_repository_root_returns_none_outside_repository(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+
+    assert module._git_repository_root(tmp_path / "Deck.md") is None
+
+
+def test_vscode_folder_url_encodes_repository_path(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+    repository = tmp_path / "Repo with spaces"
+
+    assert module._vscode_folder_url(repository).toString() == (
+        f"vscode://file/{repository.as_posix().replace(' ', '%20')}/"
+    )
+
+
 def test_vscode_url_encodes_path_and_line(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
@@ -184,6 +217,7 @@ def test_open_reviewed_card_reports_vscode_handler_failure(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
+    (tmp_path / ".git").mkdir()
     (tmp_path / "Deck.md").write_text(
         "<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8"
     )
@@ -203,11 +237,38 @@ def test_open_reviewed_card_reports_vscode_handler_failure(
     ]
 
 
-def test_open_reviewed_card_reads_key_from_note_and_opens_vscode_uri(
+def test_open_reviewed_card_reports_note_without_git_repository(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
     module = _load_module(monkeypatch)
-    deck_file = tmp_path / "Deck.md"
+    (tmp_path / "Deck.md").write_text(
+        "<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8"
+    )
+    messages: list[str] = []
+    opened_urls: list[Any] = []
+    monkeypatch.setattr(module, "tooltip", messages.append)
+    monkeypatch.setattr(
+        module.QDesktopServices,
+        "openUrl",
+        lambda url: opened_urls.append(url) or True,
+    )
+    card = SimpleNamespace(note=lambda: {"AnkiOps Key": "note-abc"})
+    mw = SimpleNamespace(reviewer=SimpleNamespace(card=card))
+
+    module.open_reviewed_card(mw, lambda: tmp_path)
+
+    assert messages == ["Could not find this note's Git repository."]
+    assert opened_urls == []
+
+
+def test_open_reviewed_collab_card_opens_repo_and_note_uri(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+    (tmp_path / ".git").mkdir()
+    collab_root = tmp_path / "collab" / "owner" / "repo"
+    (collab_root / ".git").mkdir(parents=True)
+    deck_file = collab_root / "Deck.md"
     deck_file.write_text(
         "<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8"
     )
@@ -223,4 +284,7 @@ def test_open_reviewed_card_reads_key_from_note_and_opens_vscode_uri(
 
     module.open_reviewed_card(mw, lambda: tmp_path)
 
-    assert opened_urls == [f"vscode://file/{deck_file.as_posix()}:1:1"]
+    assert opened_urls == [
+        f"vscode://file/{collab_root.as_posix()}/",
+        f"vscode://file/{deck_file.as_posix()}:1:1",
+    ]

@@ -110,6 +110,18 @@ def find_markdown_location(
     return matches[0] if matches else None
 
 
+def _git_repository_root(path: Path) -> Path | None:
+    for parent in path.parents:
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def _vscode_folder_url(path: Path) -> QUrl:
+    encoded_path = quote(path.as_posix(), safe="/:")
+    return QUrl(f"vscode://file/{encoded_path}/")
+
+
 def _vscode_url(location: MarkdownLocation) -> QUrl:
     path = quote(location.path.as_posix(), safe="/:")
     return QUrl(f"vscode://file/{path}:{location.line}:1")
@@ -118,7 +130,7 @@ def _vscode_url(location: MarkdownLocation) -> QUrl:
 def open_reviewed_card(
     mw: Any, get_collection_dir: Callable[[], Path | None]
 ) -> None:
-    """Open the current note block in VS Code."""
+    """Open the note's Git repository and Markdown location in VS Code."""
     card = getattr(getattr(mw, "reviewer", None), "card", None)
     if card is None:
         tooltip("There is no current review card to open.")
@@ -154,7 +166,13 @@ def open_reviewed_card(
         )
         return
 
-    if not QDesktopServices.openUrl(_vscode_url(location)):
+    repository_root = _git_repository_root(location.path)
+    if repository_root is None:
+        tooltip("Could not find this note's Git repository.")
+        return
+
+    urls = (_vscode_folder_url(repository_root), _vscode_url(location))
+    if not all(QDesktopServices.openUrl(url) for url in urls):
         tooltip(
             "Could not open VS Code. Make sure the `vscode://` URL handler "
             "is registered."
