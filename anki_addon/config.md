@@ -5,7 +5,7 @@ The AnkiOps add-on includes several features:
 - Sync card flags and collaborate on Anki decks through GitHub.
 - Access the af and fa sync commands from Anki’s top toolbar.
 - In the note editor, select text and press **Cmd+J** on macOS (Ctrl+J elsewhere) to wrap it in <mark> tags.
-- During review, press **Cmd+O** on macOS (Ctrl+O elsewhere) to open the current AnkiOps note block in VS Code.
+- During review, or with a note selected in the Browser, press **Cmd+O** on macOS (Ctrl+O elsewhere) to open the AnkiOps note block in VS Code.
 
 ## Setup
 

@@ -11,7 +11,9 @@ import pytest
 
 def _load_module(monkeypatch: Any) -> Any:
     aqt = ModuleType("aqt")
-    aqt.gui_hooks = SimpleNamespace(reviewer_did_show_question=[])
+    aqt.gui_hooks = SimpleNamespace(
+        reviewer_did_show_question=[], browser_menus_did_init=[]
+    )
     qt: Any = ModuleType("aqt.qt")
     utils: Any = ModuleType("aqt.utils")
 
@@ -71,9 +73,7 @@ def _load_module(monkeypatch: Any) -> Any:
     monkeypatch.setitem(sys.modules, "aqt", aqt)
     monkeypatch.setitem(sys.modules, "aqt.qt", qt)
     monkeypatch.setitem(sys.modules, "aqt.utils", utils)
-    module_path = (
-        Path(__file__).parents[3] / "anki_addon" / "reviewer_open_markdown.py"
-    )
+    module_path = Path(__file__).parents[3] / "anki_addon" / "reviewer_open_markdown.py"
     spec = importlib.util.spec_from_file_location(
         "anki_addon.reviewer_open_markdown_test", module_path
     )
@@ -110,8 +110,7 @@ def test_note_key_text_in_fenced_code_is_not_a_match(
 ) -> None:
     module = _load_module(monkeypatch)
     (tmp_path / "Deck.md").write_text(
-        "Q: Example\n\n```markdown\n"
-        "<!-- note_key: note-abc -->\n````\n",
+        "Q: Example\n\n```markdown\n<!-- note_key: note-abc -->\n````\n",
         encoding="utf-8",
     )
 
@@ -180,9 +179,7 @@ def test_vscode_folder_url_encodes_repository_path(
     )
 
 
-def test_vscode_url_encodes_path_and_line(
-    monkeypatch: Any, tmp_path: Path
-) -> None:
+def test_vscode_url_encodes_path_and_line(monkeypatch: Any, tmp_path: Path) -> None:
     module = _load_module(monkeypatch)
     location = module.MarkdownLocation(tmp_path / "Deck with spaces.md", 12)
 
@@ -213,6 +210,56 @@ def test_shortcut_is_scoped_to_reviewer_and_installed_once(
     assert shortcut.whats_this == "Open this AnkiOps note in VS Code"
 
 
+def test_browser_shortcut_opens_selected_note_and_is_installed_once(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    module = _load_module(monkeypatch)
+    (tmp_path / ".git").mkdir()
+    deck_file = tmp_path / "Deck.md"
+    deck_file.write_text("<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8")
+    opened_urls: list[str] = []
+    monkeypatch.setattr(
+        module.QDesktopServices,
+        "openUrl",
+        lambda url: opened_urls.append(url.toString()) or True,
+    )
+    note = {"AnkiOps Key": "note-abc"}
+    browser = SimpleNamespace(
+        selected_notes=lambda: [42],
+        table=SimpleNamespace(get_current_note=lambda: None),
+    )
+    mw = SimpleNamespace(col=SimpleNamespace(get_note=lambda _note_id: note))
+
+    module.add_browser_open_markdown_shortcut(mw, lambda: tmp_path)
+    hook = module.gui_hooks.browser_menus_did_init[0]
+    hook(browser)
+    shortcut = browser._ankiops_browser_open_markdown_shortcut
+    hook(browser)
+    shortcut.activated.callback()
+
+    assert shortcut.parent is browser
+    assert shortcut.context is module.Qt.ShortcutContext.WidgetWithChildrenShortcut
+    assert shortcut.whats_this == "Open this AnkiOps note in VS Code"
+    assert opened_urls == [
+        f"vscode://file/{tmp_path.as_posix()}/",
+        f"vscode://file/{deck_file.as_posix()}:1:1",
+    ]
+
+
+def test_browser_shortcut_requires_a_single_selected_note(
+    monkeypatch: Any,
+) -> None:
+    module = _load_module(monkeypatch)
+    messages: list[str] = []
+    monkeypatch.setattr(module, "tooltip", messages.append)
+    browser = SimpleNamespace(selected_notes=lambda: [1, 2])
+    mw = SimpleNamespace(col=SimpleNamespace())
+
+    module.open_browser_selected_note(mw, browser, lambda: None)
+
+    assert messages == ["Select a single note in the Browser to open it in VS Code."]
+
+
 def test_open_reviewed_card_reports_vscode_handler_failure(
     monkeypatch: Any, tmp_path: Path
 ) -> None:
@@ -223,17 +270,14 @@ def test_open_reviewed_card_reports_vscode_handler_failure(
     )
     messages: list[str] = []
     monkeypatch.setattr(module, "tooltip", messages.append)
-    monkeypatch.setattr(
-        module.QDesktopServices, "openUrl", lambda _url: False
-    )
+    monkeypatch.setattr(module.QDesktopServices, "openUrl", lambda _url: False)
     card = SimpleNamespace(note=lambda: {"AnkiOps Key": "note-abc"})
     mw = SimpleNamespace(reviewer=SimpleNamespace(card=card))
 
     module.open_reviewed_card(mw, lambda: tmp_path)
 
     assert messages == [
-        "Could not open VS Code. Make sure the `vscode://` URL handler "
-        "is registered."
+        "Could not open VS Code. Make sure the `vscode://` URL handler is registered."
     ]
 
 
@@ -269,9 +313,7 @@ def test_open_reviewed_collab_card_opens_repo_and_note_uri(
     collab_root = tmp_path / "collab" / "owner" / "repo"
     (collab_root / ".git").mkdir(parents=True)
     deck_file = collab_root / "Deck.md"
-    deck_file.write_text(
-        "<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8"
-    )
+    deck_file.write_text("<!-- note_key: note-abc -->\nQ: Open me\n", encoding="utf-8")
     opened_urls: list[str] = []
     monkeypatch.setattr(
         module.QDesktopServices,

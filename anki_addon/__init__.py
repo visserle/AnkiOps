@@ -11,7 +11,10 @@ def _setup() -> None:
     from .highlights import add_highlight_shortcut
     from .host import AnkiOpsConnectHost
     from .reviewer_highlight import add_reviewer_highlight_shortcut
-    from .reviewer_open_markdown import add_reviewer_open_markdown_shortcut
+    from .reviewer_open_markdown import (
+        add_browser_open_markdown_shortcut,
+        add_reviewer_open_markdown_shortcut,
+    )
     from .toolbar import AnkiOpsCommandRunner, add_toolbar_links
 
     toolbar_runner = AnkiOpsCommandRunner(mw=mw, addon_module_name=__name__)
@@ -35,6 +38,10 @@ def _setup() -> None:
 
     add_reviewer_highlight_shortcut()
     add_reviewer_open_markdown_shortcut(
+        mw=mw,
+        get_collection_dir=toolbar_runner.collection_dir,
+    )
+    add_browser_open_markdown_shortcut(
         mw=mw,
         get_collection_dir=toolbar_runner.collection_dir,
     )
