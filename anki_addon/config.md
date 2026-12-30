@@ -1,11 +1,11 @@
 # AnkiOps add-on
 
-Adds file sync buttons (**af** and **fa**) to Anki's top toolbar that run the
-`ankiops` CLI (`ankiops af` and `ankiops fa`).
+The AnkiOps add-on includes several features:
 
-In the note editor, press **Cmd+J** on macOS (**Ctrl+J** elsewhere) to wrap
-selected text in `<mark>` tags. During review, press **Cmd+O** on macOS
-(**Ctrl+O** elsewhere) to open the current AnkiOps note block in VS Code.
+- Sync card flags and collaborate on Anki decks through GitHub.
+- Access the af and fa sync commands from Anki’s top toolbar.
+- In the note editor, select text and press **Cmd+J** on macOS (Ctrl+J elsewhere) to wrap it in <mark> tags.
+- During review, press **Cmd+O** on macOS (Ctrl+O elsewhere) to open the current AnkiOps note block in VS Code.
 
 ## Setup
 
